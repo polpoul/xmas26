@@ -1,0 +1,18 @@
+  # À ajouter sous "services:" dans ~/traefik/docker-compose.yml (VPS)
+  xmas26:
+    image: ghcr.io/polpoul/xmas26:latest
+    container_name: xmas26
+    restart: unless-stopped
+    volumes:
+      - xmas26-data:/data
+    networks:
+      - web
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.xmas26.rule=Host(`xmas26.vivalink.top`)"
+      - "traefik.http.routers.xmas26.entrypoints=websecure"
+      - "traefik.http.routers.xmas26.tls.certresolver=myresolver"
+      - "traefik.http.services.xmas26.loadbalancer.server.port=8080"
+
+# Et, dans le bloc "volumes:" en bas du fichier :
+#   xmas26-data:
