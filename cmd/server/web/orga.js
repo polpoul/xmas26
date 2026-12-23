@@ -12,7 +12,7 @@ async function orga(action, id) {
 }
 
 function draw(d) {
-  $board.innerHTML = `<div class="panel">${ico("info")}<p>${d.tickets.length} numéro(s) tiré(s), ${d.photos} photo(s) sur le serveur.
+  $board.innerHTML = `<div class="actions"><a class="btn" href="distribution.html">Figurines et distribution</a></div><div class="panel">${ico("info")}<p>${d.tickets.length} numéro(s) tiré(s), ${d.photos} photo(s) sur le serveur.
     ${d.revealed ? "Les figurines sont révélées." : "Les figurines sont encore cachées."}</p></div>
     <div class="actions"><button class="btn ${d.revealed ? "" : "primary"}" id="toggle" type="button">${d.revealed ? "Annuler la révélation" : "Révéler les figurines"}</button></div>
     <ul class="roll">${d.tickets.map(t => `<li>${numberTag(t.number)}<span>${esc(t.name)}</span>

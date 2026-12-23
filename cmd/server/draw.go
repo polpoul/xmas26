@@ -111,11 +111,15 @@ func (a *app) after(w http.ResponseWriter, p store.Person, err error) {
 	}
 }
 
-// handlePhoto ne sert les photos qu'après la révélation.
+func (a *app) isOrga(code string) bool {
+	return subtle.ConstantTimeCompare([]byte(strings.TrimSpace(code)), []byte(a.code)) == 1
+}
+
+// handlePhoto ne sert les photos qu'après la révélation, sauf à l'organisateur.
 func (a *app) handlePhoto(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	shown, err := a.st.Revealed()
-	if err != nil || !shown || !slices.Contains(a.figurines(), name) {
+	if err != nil || !(shown || a.isOrga(r.Header.Get("X-Orga-Code"))) || !slices.Contains(a.figurines(), name) {
 		http.NotFound(w, r)
 		return
 	}
@@ -132,7 +136,7 @@ func (a *app) handleOrga(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(in.Code)), []byte(a.code)) != 1 {
+	if !a.isOrga(in.Code) {
 		fail(w, 403, "code organisateur incorrect")
 		return
 	}
@@ -165,5 +169,5 @@ func (a *app) handleOrga(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "erreur serveur")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"revealed": shown, "tickets": tickets, "photos": len(a.figurines())})
+	writeJSON(w, 200, map[string]any{"revealed": shown, "tickets": tickets, "photos": len(a.figurines()), "figurines": a.figurines()})
 }
