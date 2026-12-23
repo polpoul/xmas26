@@ -1,0 +1,29 @@
+"use strict";
+const $code = document.getElementById("code"), $board = document.getElementById("board");
+
+async function orga(action, id) {
+  try {
+    const r = await fetch("api/orga", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({code: $code.value, action, id})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Erreur");
+    draw(d);
+  } catch (e) { toast(e.message); }
+}
+
+function draw(d) {
+  $board.innerHTML = `<div class="panel">${ico("info")}<p>${d.tickets.length} numéro(s) tiré(s), ${d.photos} photo(s) sur le serveur.
+    ${d.revealed ? "Les figurines sont révélées." : "Les figurines sont encore cachées."}</p></div>
+    <div class="actions"><button class="btn ${d.revealed ? "" : "primary"}" id="toggle" type="button">${d.revealed ? "Annuler la révélation" : "Révéler les figurines"}</button></div>
+    <ul class="roll">${d.tickets.map(t => `<li>${numberTag(t.number)}<span>${esc(t.name)}</span>
+      <button class="btn small" type="button" data-remove="${t.id}">Retirer</button></li>`).join("")}</ul>`;
+  document.getElementById("toggle").onclick = () => {
+    const msg = d.revealed ? "Annuler la révélation ? Tous les échanges seront perdus." : "Révéler les figurines à tout le monde ?";
+    if (confirm(msg)) orga(d.revealed ? "hide" : "reveal");
+  };
+  $board.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => {
+    if (confirm("Retirer cette inscription et libérer son numéro ?")) orga("remove", +b.dataset.remove);
+  });
+}
+document.getElementById("enter").onclick = () => orga("state");
+$code.onkeydown = e => { if (e.key === "Enter") orga("state"); };

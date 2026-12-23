@@ -23,7 +23,9 @@ var webFS embed.FS
 
 type app struct {
 	st *store.Store
-	rl *limiter
+	rl    *limiter
+	photos string // dossier des photos de figurines
+	code   string // code organisateur
 }
 
 func env(k, def string) string {
@@ -38,13 +40,25 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	a := &app{st: st, rl: newLimiter(120, time.Minute)}
+	code, err := orgaCode(env("ORGA_CODE_PATH", "./code-orga.txt"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	// limite large : toute la famille partage souvent la même adresse IP
+	a := &app{st: st, rl: newLimiter(600, time.Minute), photos: env("FIGURINES_PATH", "./figurines"), code: code}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /api/state", a.handleState)
 	mux.HandleFunc("POST /api/identify", a.handleIdentify)
 	mux.HandleFunc("POST /api/forget", a.auth(a.handleForget))
+	mux.HandleFunc("GET /api/draw", a.auth(a.handleDrawState))
+	mux.HandleFunc("POST /api/draw", a.auth(a.handleDraw))
+	mux.HandleFunc("PUT /api/offer", a.auth(a.handleOffer))
+	mux.HandleFunc("POST /api/swap", a.auth(a.handleSwap))
+	mux.HandleFunc("POST /api/orga", a.handleOrga)
+	mux.HandleFunc("GET /figurines/{name}", a.handlePhoto)
+
 	sub, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(sub)))
 

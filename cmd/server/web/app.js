@@ -1,8 +1,6 @@
 "use strict";
 const $app = document.getElementById("app");
-let FP = "", state = null, me = null, pending = null;
-
-const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let FP = "", state = null, me = null, pending = null, draw = null, shownState = "";
 
 // ---------- noms : « Prénom N » (identique au serveur) ----------
 const capWords = s => s.toLowerCase().replace(/(^|[\s\-'’])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
@@ -19,14 +17,6 @@ function bindPreview(idF, idL, idP) {
   const f = $app.querySelector("#" + idF), l = $app.querySelector("#" + idL), p = $app.querySelector("#" + idP);
   const upd = () => { const v = stdName(f.value, l.value); p.textContent = v || "Prénom N"; p.classList.toggle("ghosted", !v); };
   f.oninput = l.oninput = upd;
-}
-
-let toastTimer;
-function toast(msg) {
-  const t = document.getElementById("toast");
-  t.textContent = msg; t.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
 }
 
 // ---------- empreinte (signaux navigateur, hachés) ----------
@@ -82,22 +72,23 @@ function render() {
 
 function renderIdentity() {
   const cand = state.candidates;
-  let html = `<div class="id-wrap">`;
+  document.getElementById("user").innerHTML = "";
+  let html = `<div class="narrow"><div class="hero"><h1>Joyeux <em>Noël</em></h1>${divider}
+    <p>Un tirage au sort vous attend sous le sapin. Dites-nous d'abord qui vous êtes.</p></div>`;
   if (pending) {
-    html += `<div class="notice rise"><h2>Attendez…</h2>
+    html += `<div class="card"><h2>Attendez…</h2>
       <p>Une personne s'appelle déjà <b>${esc(pending.name)}</b>. Vous n'êtes pas en train de vous tromper, ou de faire une farce&nbsp;?</p>
       <div class="actions"><button class="btn primary" id="yes">C'est bien moi (autre appareil)</button>
-      <button class="btn ghost" id="no">Non, je me corrige</button></div></div>`;
+      <button class="btn" id="no">Non, je me corrige</button></div></div>`;
   } else {
     if (cand.length) {
-      html += `<div class="card rise"><h2>On se connaît ?</h2><p class="muted">Cet appareil vous rappelle quelqu'un.</p><div class="pick">`;
-      for (const c of cand) html += `<button class="btn" data-pick="${c.id}">Oui, je suis ${esc(c.name)}</button>`;
+      html += `<div class="card"><h2>On se connaît ?</h2><p class="muted">Cet appareil vous rappelle quelqu'un.</p><div class="pick">`;
+      for (const c of cand) html += `<button class="btn primary" data-pick="${c.id}">Oui, je suis ${esc(c.name)}</button>`;
       html += `</div></div>`;
     }
-    html += `<div class="card rise"><h2>${cand.length ? "Ou quelqu'un d'autre" : "Qui êtes-vous ?"}</h2>
-      <p class="muted">Pas de compte à créer : dites-nous simplement qui vous êtes.</p>
+    html += `<div class="card"><h2>${cand.length ? "Ou quelqu'un d'autre" : "Qui êtes-vous ?"}</h2>
       ${nameFields("first", "last", "prev", "", "")}
-      <div class="actions"><button class="btn primary" id="go">Continuer</button></div></div>`;
+      <div class="actions"><button class="btn primary" id="go">Entrer dans la veillée</button></div></div>`;
   }
   $app.innerHTML = html + `</div>`;
   $app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => identify({name: cand.find(c => c.id == b.dataset.pick).name}, false));
@@ -126,18 +117,81 @@ async function identify(who, confirm) {
   } catch (e) { toast(e.message); }
 }
 
-// Page une fois connecté : le service se construit ici.
-function renderMain() {
-  $app.innerHTML = `<div class="card"><h2>Bonjour ${esc(me.name)}</h2>
-    <p class="muted">Vous êtes reconnu sur cet appareil.</p>
-    <div class="actions"><button class="btn" id="forget" type="button">Ce n'est pas moi</button></div></div>`;
-  $app.querySelector("#forget").onclick = async () => {
+// Page une fois connecté : tirage, révélation, bourse d'échange.
+async function renderMain() {
+  document.getElementById("user").innerHTML = `${avatar(me.name)}<span class="nav-name">${esc(me.name)}</span>
+    <button class="btn small" id="forget" type="button">Ce n'est pas moi</button>`;
+  document.getElementById("forget").onclick = async () => {
     try { await api("POST", "/api/forget"); me = null; localStorage.removeItem("person"); await load(); }
     catch (e) { toast(e.message); }
   };
+  shownState = "";
+  try { show(await api("GET", "/api/draw")); }
+  catch (e) {
+    if (!me) return load();
+    $app.innerHTML = `<div class="narrow"><div class="panel alert">${ico("alert")}<p>Le tirage n'a pas pu être chargé : ${esc(e.message)}. Rechargez la page.</p></div></div>`;
+  }
 }
+
+const openedKey = () => `opened-${me.id}`;
+
+function show(d) {
+  draw = d;
+  const next = JSON.stringify(d);
+  if (next === shownState) return;
+  shownState = next;
+  const mine = d.mine, first = esc(me.name.split(" ")[0]);
+  const opened = mine && mine.figurine && localStorage.getItem(openedKey()) === "1";
+  let h = `<div class="hero"><h1>Pour <em>${first}</em></h1>`;
+  if (!mine) {
+    h += `<p>Tentez votre chance : un numéro vous attend. La figurine qu'il cache sera dévoilée plus tard.</p>
+      <div class="draw">${present(0)}<button class="btn primary" id="draw" type="button">Tirer mon numéro</button></div></div>`;
+  } else if (!d.revealed) {
+    h += `<p>Votre numéro est tiré. Patience, la révélation approche !</p>${numberTag(mine.number)}</div>`;
+  } else if (!opened) {
+    h += `<p>C'est l'heure : découvrez la figurine du numéro ${mine.number}.</p>
+      <div class="draw">${present(mine.number)}<button class="btn primary" id="open" type="button">Ouvrir mon paquet</button></div></div>`;
+  } else {
+    h += `${divider}</div><div class="narrow mine">${figCard(mine,
+      `<button class="btn ${mine.offered ? "" : "primary"}" id="offer" type="button">${mine.offered ? "Retirer de la bourse" : "Proposer à l'échange"}</button>`)}</div>`;
+  }
+  if (!d.revealed) {
+    h += `<div class="narrow">${progress(d.tickets.length, d.total)}<ul class="roll">${d.tickets.map(t =>
+      `<li>${numberTag(t.number)}<span>${esc(t.name)}</span></li>`).join("")}</ul></div>`;
+  } else if (opened) {
+    const others = d.tickets.filter(t => t.id !== mine.id);
+    const offers = others.filter(t => t.offered), rest = others.filter(t => !t.offered);
+    h += `<h2 class="section">La bourse d'échange</h2>` + (offers.length
+      ? `<div class="figs">${offers.map(t => figCard(t, `<button class="btn primary small" type="button" data-swap="${t.id}">Échanger avec la mienne</button>`)).join("")}</div>`
+      : `<div class="panel">${ico("info")}<p>Personne ne propose de figurine pour l'instant.</p></div>`);
+    if (rest.length) h += `<h2 class="section">Les autres figurines</h2><div class="figs">${rest.map(t => figCard(t)).join("")}</div>`;
+  }
+  $app.innerHTML = h;
+
+  const on = (sel, fn) => $app.querySelectorAll(sel).forEach(b => b.onclick = () => fn(b));
+  const send = async (method, path, body) => {
+    try { show(await api(method, path, body)); }
+    catch (e) { toast(e.message); shownState = ""; refresh(); }
+  };
+  on("#draw", () => send("POST", "/api/draw"));
+  on("#open", () => revealGift(mine, () => { localStorage.setItem(openedKey(), "1"); shownState = ""; show(draw); }));
+  on("#offer", () => send("PUT", "/api/offer", {offered: !mine.offered}));
+  on("[data-swap]", b => {
+    const t = d.tickets.find(x => x.id === Number(b.dataset.swap));
+    if (!confirm(`Donner « ${figName(mine.figurine)} » à ${t.name} et recevoir « ${figName(t.figurine)} » ?`)) return;
+    send("POST", "/api/swap", {with: t.id, figurine: t.figurine});
+  });
+}
+
+// Suit la révélation et les échanges des autres sans recharger la page.
+async function refresh() {
+  if (!me || !draw || document.hidden || document.getElementById("reveal").open) return;
+  try { show(await api("GET", "/api/draw")); } catch {}
+}
+setInterval(refresh, 15000);
+document.addEventListener("visibilitychange", refresh);
 
 (async () => {
   try { FP = await computeFP(); await load(); }
-  catch (e) { $app.innerHTML = `<div class="card"><h2>Impossible de charger la page</h2><p>${esc(e.message)}</p></div>`; }
+  catch (e) { $app.innerHTML = `<div class="card narrow"><h2>Impossible de charger la page</h2><p>${esc(e.message)}</p></div>`; }
 })();

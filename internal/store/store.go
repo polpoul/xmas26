@@ -47,7 +47,14 @@ CREATE TABLE IF NOT EXISTS links (
   person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
   last_seen TEXT NOT NULL,
   PRIMARY KEY (fp, person_id)
-);`)
+);
+CREATE TABLE IF NOT EXISTS tickets (
+  person_id INTEGER PRIMARY KEY REFERENCES persons(id) ON DELETE CASCADE,
+  number INTEGER NOT NULL UNIQUE,
+  figurine TEXT NOT NULL DEFAULT '',
+  offered INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS flags (name TEXT PRIMARY KEY);`)
 	return err
 }
 
@@ -148,3 +155,4 @@ func (s *Store) Unlink(fp string, personID int64) error {
 	_, err := s.db.Exec(`DELETE FROM links WHERE fp=? AND person_id=?`, fp, personID)
 	return err
 }
+

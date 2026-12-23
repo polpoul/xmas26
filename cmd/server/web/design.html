@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102D24">
+<title>Design system, Noël 2026</title>
+<link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="snow" aria-hidden="true"></div>
+<header class="nav">
+  <a class="brand" href="/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.4 5.6 6.1.5-4.6 4 1.4 5.9L12 15.8 6.7 19l1.4-5.9-4.6-4 6.1-.5z"/></svg>Noël 2026</a>
+  <div class="nav-user" id="user"></div>
+</header>
+<style>
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:var(--s3)}
+.swatch{height:96px;border-radius:var(--r-m);border:1px solid var(--line);padding:var(--s3);display:flex;flex-direction:column;justify-content:flex-end;font-size:var(--fs-s)}
+.swatch:nth-child(n+4):nth-child(-n+7){color:var(--night)}
+section{margin-bottom:var(--s7)}
+</style>
+<main>
+<div class="hero"><h1>La <em>veillée</em></h1><p>Le design system de Noël 2026. Chaque élément de cette page est celui du site.</p></div>
+<section><h2>Couleurs</h2><div class="sw"><div class="swatch" style="background:var(--forest)"><b>--forest</b><span>#102D24</span></div><div class="swatch" style="background:var(--night)"><b>--night</b><span>#0A211B</span></div><div class="swatch" style="background:var(--evergreen)"><b>--evergreen</b><span>#1B4936</span></div><div class="swatch" style="background:var(--gold)"><b>--gold</b><span>#D8B66A</span></div><div class="swatch" style="background:var(--champagne)"><b>--champagne</b><span>#F1DDAA</span></div><div class="swatch" style="background:var(--ivory)"><b>--ivory</b><span>#F8F3E9</span></div><div class="swatch" style="background:var(--cream)"><b>--cream</b><span>#EAE2D2</span></div><div class="swatch" style="background:var(--berry)"><b>--berry</b><span>#A7473D</span></div></div></section>
+<section><h2>Typographie</h2><h1>Titre d'affiche</h1><h2>Titre de section</h2><h3>Titre de carte</h3><p>Texte courant en Figtree, lisible sur le vert profond.</p><p class="label">Petite étiquette</p></section>
+<section><h2>Boutons</h2><div class="actions"><button class="btn primary">Principal</button><button class="btn">Secondaire</button><button class="btn small">Petit</button><button class="btn primary" disabled>Désactivé</button></div></section>
+<section><h2>Avatars et progression</h2><div id="d-avatars"></div><div id="d-progress"></div></section>
+<section><h2>Numéro, paquet et figurine</h2><div id="d-number"></div><div class="actions"><button class="btn" id="d-open">Voir la révélation</button></div><div class="figs" id="d-figs"></div></section>
+<section><h2>Panneaux, champ et notification</h2><div class="panel" id="d-info"></div><div class="panel alert" id="d-alert"></div>
+<label for="d-in">Prénom</label><input id="d-in" placeholder="Camille"><div class="actions"><button class="btn" id="d-toast">Afficher une notification</button></div></section>
+<section><h2>Séparateur et chargement</h2><div id="d-misc"></div></section>
+</main>
+<dialog id="reveal" aria-label="Surprise"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="ui.js"></script>
+<script>
+document.getElementById("d-number").innerHTML = numberTag(7) + present(0) + present(1) + present(2);
+// Démonstration sans photo : les vraies restent sur le serveur.
+const demo = {number: 7, figurine: "Exemple.svg", name: "Camille D", offered: true};
+const sample = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1B4936"/><path d="M50 18L74 52H62L80 76H20L38 52H26z" fill="#D8B66A"/></svg>');
+const local = el => el.querySelectorAll("img").forEach(i => i.src = sample);
+document.getElementById("d-figs").innerHTML = figCard(demo);
+local(document.getElementById("d-figs"));
+document.getElementById("d-open").onclick = () => { revealGift(demo); document.querySelector(".present-btn").addEventListener("click", () => local(document.getElementById("reveal"))); };
+document.getElementById("d-avatars").innerHTML = avatar("Camille D") + " " + avatar("Alex M", "large");
+document.getElementById("d-progress").innerHTML = progress(1, 3);
+document.getElementById("d-info").innerHTML = ico("info") + "<p>Une information utile.</p>";
+document.getElementById("d-alert").innerHTML = ico("alert") + "<p>Quelque chose n'a pas marché. Rechargez la page.</p>";
+document.getElementById("d-misc").innerHTML = divider + '<div class="loading-block">' + ico("star") + 'On allume les guirlandes…</div>';
+document.getElementById("d-toast").onclick = () => toast("Enregistré");
+</script>
+</body>
+</html>
