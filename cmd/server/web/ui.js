@@ -24,7 +24,7 @@ const progress = (done, total) => `<div class="progress"><p>${done} numéro${don
 const figName = f => f.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ");
 const photo = f => `<img src="figurines/${encodeURIComponent(f)}" alt="${esc(figName(f))}">`;
 // Carte figurine : photo, nom, détenteur et action éventuelle.
-const figCard = (t, action = "") => `<article class="fig ${t.offered ? "offered" : ""}">${photo(t.figurine)}
+const figCard = (t, action = "") => `<article class="fig">${photo(t.figurine)}
   <h3>${esc(figName(t.figurine))}</h3><p>${esc(t.name)}</p>${action}</article>`;
 const numberTag = n => `<span class="tag"><span class="sr">Numéro </span>${n}</span>`;
 

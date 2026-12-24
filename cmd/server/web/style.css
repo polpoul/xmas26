@@ -160,7 +160,8 @@ input:focus-visible{border-color:var(--gold);outline-offset:2px}
 .figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(9.5rem,100%),1fr));gap:var(--s4)}
 .fig{display:flex;flex-direction:column;align-items:center;gap:var(--s2);padding:var(--s3);text-align:center;
   background:var(--surface-paper);color:var(--text-on-paper);border:2px solid transparent;border-radius:var(--r-l);box-shadow:var(--shadow-2)}
-.fig.offered{border-color:var(--gold)}
+.fig .btn+.btn{margin-top:0}
+.hint{margin:0 auto var(--s4);text-align:center;color:var(--text-soft)}
 .fig img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:var(--r-m);background:var(--cream)}
 .fig h3{margin:var(--s1) 0 0;overflow-wrap:anywhere}
 .fig p{margin:0;font-size:var(--fs-s);color:var(--text-on-paper-soft)}

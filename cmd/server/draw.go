@@ -81,7 +81,13 @@ func (a *app) drawState(w http.ResponseWriter, p store.Person) {
 			mine = &tickets[i]
 		}
 	}
-	writeJSON(w, 200, map[string]any{"revealed": shown, "total": total(a.figurines()), "mine": mine, "tickets": tickets})
+	wishes, requests, err := a.st.Wishes(p.ID)
+	if err != nil {
+		fail(w, 500, "erreur serveur")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"revealed": shown, "total": total(a.figurines()), "mine": mine, "tickets": tickets,
+		"wishes": wishes, "requests": requests})
 }
 
 func (a *app) handleDrawState(w http.ResponseWriter, r *http.Request, p store.Person) {
@@ -93,25 +99,37 @@ func (a *app) handleDraw(w http.ResponseWriter, r *http.Request, p store.Person)
 	a.after(w, p, a.st.Draw(p.ID, figs, primes(total(figs))))
 }
 
-func (a *app) handleOffer(w http.ResponseWriter, r *http.Request, p store.Person) {
+func (a *app) handleWish(w http.ResponseWriter, r *http.Request, p store.Person) {
 	var in struct {
-		Offered bool `json:"offered"`
+		Figurine string `json:"figurine"`
+		Wanted   bool   `json:"wanted"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	a.after(w, p, a.st.Offer(p.ID, in.Offered))
+	a.after(w, p, a.st.Wish(p.ID, in.Figurine, in.Wanted))
 }
 
 func (a *app) handleSwap(w http.ResponseWriter, r *http.Request, p store.Person) {
 	var in struct {
-		With     int64  `json:"with"`
-		Figurine string `json:"figurine"`
+		With   int64  `json:"with"`
+		Mine   string `json:"mine"`
+		Theirs string `json:"theirs"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	a.after(w, p, a.st.Swap(p.ID, in.With, in.Figurine))
+	a.after(w, p, a.st.Accept(p.ID, in.With, in.Mine, in.Theirs))
+}
+
+func (a *app) handleDecline(w http.ResponseWriter, r *http.Request, p store.Person) {
+	var in struct {
+		With int64 `json:"with"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	a.after(w, p, a.st.Decline(p.ID, in.With))
 }
 
 // after répond avec l'état à jour, ou l'erreur métier.

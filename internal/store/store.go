@@ -54,7 +54,12 @@ CREATE TABLE IF NOT EXISTS tickets (
   figurine TEXT NOT NULL DEFAULT '',
   offered INTEGER NOT NULL DEFAULT 0
 );
-CREATE TABLE IF NOT EXISTS flags (name TEXT PRIMARY KEY);`)
+CREATE TABLE IF NOT EXISTS flags (name TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS wishes (
+  person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+  figurine TEXT NOT NULL,
+  PRIMARY KEY (person_id, figurine)
+);`)
 	return err
 }
 

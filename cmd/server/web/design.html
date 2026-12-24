@@ -37,7 +37,7 @@ section{margin-bottom:var(--s7)}
 <script>
 document.getElementById("d-number").innerHTML = numberTag(7) + present(0) + present(1) + present(2);
 // Démonstration sans photo : les vraies restent sur le serveur.
-const demo = {number: 7, figurine: "Exemple.svg", name: "Camille D", offered: true};
+const demo = {number: 7, figurine: "Exemple.svg", name: "Camille D"};
 const sample = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1B4936"/><path d="M50 18L74 52H62L80 76H20L38 52H26z" fill="#D8B66A"/></svg>');
 const local = el => el.querySelectorAll("img").forEach(i => i.src = sample);
 document.getElementById("d-figs").innerHTML = figCard(demo);

@@ -18,10 +18,10 @@ async function load() {
 function render(d) {
   // avant la révélation, le numéro désigne la figurine ; après, les échanges comptent
   const owner = new Map(d.tickets.map(t => [d.revealed ? t.figurine : d.figurines[d.numbers.indexOf(t.number)], t]));
-  const held = t => `<p>${esc(t.name)}</p>${t.offered ? "<p>Proposée à l'échange</p>" : ""}`;
+  const held = t => `<p>${esc(t.name)}</p>`;
   const cards = d.figurines.map((f, i) => {
     const t = owner.get(f);
-    return `<article class="fig ${t && t.offered ? "offered" : ""}"><img src="figurines/${encodeURIComponent(f)}" alt="">
+    return `<article class="fig"><img src="figurines/${encodeURIComponent(f)}" alt="">
       <h3>${esc(figName(f))}</h3>${numberTag(d.numbers[i])}${t ? held(t) : "<p>Libre</p>"}</article>`;
   }).join("");
   $board.innerHTML = `<div class="panel narrow">${ico("info")}<p>${d.figurines.length} figurine(s), ${d.tickets.length} numéro(s) tiré(s).

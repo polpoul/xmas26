@@ -58,17 +58,36 @@ func TestDrawRevealSwap(t *testing.T) {
 	if ts, _ = s.Tickets(); ts[0].Number != 11 || ts[0].Figurine != "a.jpg" || ts[1].Number != 13 {
 		t.Fatal("renumérotation", ts)
 	}
-	if err := s.Swap(ids[0], ids[1], before[ids[1]]); !errors.Is(err, ErrGone) {
-		t.Fatalf("échange sans offre : %v", err)
+	a, b := before[ids[0]], before[ids[1]]
+	if err := s.Accept(ids[0], ids[1], a, b); !errors.Is(err, ErrGone) {
+		t.Fatalf("échange sans envie : %v", err)
 	}
-	if err := s.Offer(ids[1], true); err != nil {
+	if err := s.Wish(ids[1], b, true); !errors.Is(err, ErrGone) {
+		t.Fatalf("envie pour sa propre figurine : %v", err)
+	}
+	if err := s.Wish(ids[1], a, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Swap(ids[0], ids[1], before[ids[1]]); err != nil {
+	if _, req, err := s.Wishes(ids[0]); err != nil || len(req) != 1 || req[0] != ids[1] {
+		t.Fatal("demande non vue", req, err)
+	}
+	if err := s.Decline(ids[0], ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	if w, req, _ := s.Wishes(ids[1]); len(w) != 0 || len(req) != 0 {
+		t.Fatal("refus non pris en compte", w, req)
+	}
+	if err := s.Wish(ids[1], a, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Accept(ids[0], ids[1], a, b); err != nil {
 		t.Fatal(err)
 	}
 	after := held()
-	if after[ids[0]] != before[ids[1]] || after[ids[1]] != before[ids[0]] {
+	if after[ids[0]] != b || after[ids[1]] != a {
 		t.Fatal(before, after)
+	}
+	if w, _, _ := s.Wishes(ids[1]); len(w) != 0 {
+		t.Fatal("envie exaucée encore là", w)
 	}
 }

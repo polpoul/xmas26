@@ -136,7 +136,7 @@ async function renderMain() {
 
 // La suite du jeu, expliquée une fois le numéro tiré.
 const stepReveal = `<section><h2>La révélation</h2><p>Quand l'organisateur la déclenche, un paquet apparaît ici. Touchez-le pour découvrir la figurine de votre numéro.</p></section>`;
-const stepSwap = `<section><h2>Les échanges</h2><p>Votre figurine ne vous emballe pas ? Proposez-la à l'échange. Et pour en prendre une proposée par quelqu'un, donnez la vôtre : l'échange est immédiat.</p></section>`;
+const stepSwap = `<section><h2>Les échanges</h2><p>Une autre figurine vous plaît ? Touchez « J'aimerais bien », pour autant de figurines que vous voulez. La personne qui l'a décide : si elle accepte, vous échangez.</p></section>`;
 
 const openedKey = () => `opened-${me.id}`;
 
@@ -159,19 +159,23 @@ function show(d) {
     h += `<p>C'est l'heure : découvrez la figurine du numéro ${mine.number}.</p>
       <div class="draw">${present(mine.number)}<button class="btn primary" id="open" type="button">Ouvrir mon paquet</button></div></div><div class="steps">${stepSwap}</div>`;
   } else {
-    h += `${divider}</div><div class="narrow mine">${figCard(mine,
-      `<button class="btn ${mine.offered ? "" : "primary"}" id="offer" type="button">${mine.offered ? "Retirer de la bourse" : "Proposer à l'échange"}</button>`)}</div>`;
+    h += `${divider}</div><div class="narrow mine">${figCard(mine)}</div>`;
   }
   if (!d.revealed) {
     h += `<div id="wheel"></div><div class="narrow">${progress(d.tickets.length, d.total)}<ul class="roll">${d.tickets.map(t =>
       `<li>${avatar(t.name)}<span>${esc(t.name)}</span></li>`).join("")}</ul></div>`;
   } else if (opened) {
     const others = d.tickets.filter(t => t.id !== mine.id);
-    const offers = others.filter(t => t.offered), rest = others.filter(t => !t.offered);
-    h += `<h2 class="section">La bourse d'échange</h2>` + (offers.length
-      ? `<div class="figs">${offers.map(t => figCard(t, `<button class="btn primary small" type="button" data-swap="${t.id}">Échanger avec la mienne</button>`)).join("")}</div>`
-      : `<div class="panel">${ico("info")}<p>Personne ne propose de figurine pour l'instant.</p></div>`);
-    if (rest.length) h += `<h2 class="section">Les autres figurines</h2><div class="figs">${rest.map(t => figCard(t)).join("")}</div>`;
+    const asking = others.filter(t => d.requests.includes(t.id));
+    h += `<h2 class="section">Ils aimeraient votre figurine</h2>` + (asking.length
+      ? `<div class="figs">${asking.map(t => figCard(t, `<button class="btn primary small" type="button" data-accept="${t.id}">Échanger</button>
+          <button class="btn small" type="button" data-decline="${t.id}">Non merci</button>`)).join("")}</div>`
+      : `<div class="panel narrow">${ico("info")}<p>Personne ne vous l'a demandée pour l'instant.</p></div>`);
+    if (others.length) h += `<h2 class="section">Les figurines des autres</h2><p class="hint">Cochez toutes celles que vous aimeriez bien avoir.</p>
+      <div class="figs">${others.map(t => {
+        const on = d.wishes.includes(t.figurine);
+        return figCard(t, `<button class="btn small ${on ? "primary" : ""}" type="button" aria-pressed="${on}" data-wish="${t.id}">${on ? "✓ Envie notée" : "J'aimerais bien"}</button>`);
+      }).join("")}</div>`;
   }
   $app.innerHTML = h;
   $app.querySelector("#wheel")?.replaceWith(wheel);
@@ -191,12 +195,17 @@ function show(d) {
     } catch (e) { stage.close(); toast(e.message); shownState = ""; refresh(); }
   });
   on("#open", () => revealGift(mine, () => { localStorage.setItem(openedKey(), "1"); shownState = ""; show(draw); }));
-  on("#offer", () => send("PUT", "/api/offer", {offered: !mine.offered}));
-  on("[data-swap]", b => {
-    const t = d.tickets.find(x => x.id === Number(b.dataset.swap));
-    if (!confirm(`Donner « ${figName(mine.figurine)} » à ${t.name} et recevoir « ${figName(t.figurine)} » ?`)) return;
-    send("POST", "/api/swap", {with: t.id, figurine: t.figurine});
+  const by = id => d.tickets.find(x => x.id === Number(id));
+  on("[data-wish]", b => {
+    const t = by(b.dataset.wish);
+    send("PUT", "/api/wish", {figurine: t.figurine, wanted: !d.wishes.includes(t.figurine)});
   });
+  on("[data-accept]", b => {
+    const t = by(b.dataset.accept);
+    if (!confirm(`Donner « ${figName(mine.figurine)} » à ${t.name} et recevoir « ${figName(t.figurine)} » ?`)) return;
+    send("POST", "/api/swap", {with: t.id, mine: mine.figurine, theirs: t.figurine});
+  });
+  on("[data-decline]", b => send("POST", "/api/decline", {with: by(b.dataset.decline).id}));
 }
 
 // Suit la révélation et les échanges des autres sans recharger la page.

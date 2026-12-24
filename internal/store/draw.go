@@ -13,7 +13,6 @@ type Ticket struct {
 	Name     string `json:"name"`
 	Number   int    `json:"number"`
 	Figurine string `json:"figurine,omitempty"` // nom du fichier photo
-	Offered  bool   `json:"offered"`
 }
 
 var (
@@ -99,7 +98,7 @@ func (s *Store) Draw(personID int64, figurines []string, numbers []int) error {
 }
 
 func (s *Store) Tickets() ([]Ticket, error) {
-	rows, err := s.db.Query(`SELECT p.id,p.name,t.number,t.figurine,t.offered FROM tickets t JOIN persons p ON p.id=t.person_id ORDER BY t.number`)
+	rows, err := s.db.Query(`SELECT p.id,p.name,t.number,t.figurine FROM tickets t JOIN persons p ON p.id=t.person_id ORDER BY t.number`)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +106,7 @@ func (s *Store) Tickets() ([]Ticket, error) {
 	out := []Ticket{}
 	for rows.Next() {
 		var t Ticket
-		if err := rows.Scan(&t.PersonID, &t.Name, &t.Number, &t.Figurine, &t.Offered); err != nil {
+		if err := rows.Scan(&t.PersonID, &t.Name, &t.Number, &t.Figurine); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -183,41 +182,91 @@ func (s *Store) Reveal(figurines []string, numbers []int) error {
 
 // Hide annule la révélation (et les échanges) ; les numéros sont conservés.
 func (s *Store) Hide() error {
-	_, err := s.db.Exec(`UPDATE tickets SET figurine='', offered=0; DELETE FROM flags WHERE name='revealed'`)
+	_, err := s.db.Exec(`UPDATE tickets SET figurine=''; DELETE FROM wishes; DELETE FROM flags WHERE name='revealed'`)
 	return err
 }
 
-func (s *Store) Offer(personID int64, offered bool) error {
-	_, err := s.db.Exec(`UPDATE tickets SET offered=? WHERE person_id=? AND figurine<>''`, offered, personID)
+// Les envies portent sur une figurine : elles la suivent si elle change de mains.
+
+// Wish note ou retire une envie pour la figurine détenue par quelqu'un d'autre.
+func (s *Store) Wish(me int64, figurine string, wanted bool) error {
+	if !wanted {
+		_, err := s.db.Exec(`DELETE FROM wishes WHERE person_id=? AND figurine=?`, me, figurine)
+		return err
+	}
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM tickets WHERE figurine=? AND person_id<>?
+		AND EXISTS(SELECT 1 FROM tickets WHERE person_id=? AND figurine<>'')`, figurine, me, me).Scan(&n)
+	if err != nil {
+		return err
+	}
+	if figurine == "" || n == 0 {
+		return ErrGone
+	}
+	_, err = s.db.Exec(`INSERT OR IGNORE INTO wishes(person_id,figurine) VALUES(?,?)`, me, figurine)
 	return err
 }
 
-// Swap échange ma figurine contre celle qu'une autre personne a mise à la bourse.
-// want est la figurine vue à l'écran : l'échange échoue si elle a changé de mains.
-func (s *Store) Swap(me, other int64, want string) error {
+// Wishes rend mes envies, et qui aimerait ma figurine.
+func (s *Store) Wishes(me int64) (wishes []string, requests []int64, err error) {
+	wishes, requests = []string{}, []int64{}
+	rows, err := s.db.Query(`SELECT w.person_id,w.figurine,COALESCE(t.figurine,'') FROM wishes w
+		LEFT JOIN tickets t ON t.person_id=? WHERE w.person_id=? OR w.figurine=t.figurine`, me, me)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var f, mine string
+		if err := rows.Scan(&id, &f, &mine); err != nil {
+			return nil, nil, err
+		}
+		if id == me {
+			wishes = append(wishes, f)
+		} else {
+			requests = append(requests, id)
+		}
+	}
+	return wishes, requests, rows.Err()
+}
+
+// Accept donne ma figurine à une personne qui la demandait, contre la sienne.
+// mine et theirs sont celles vues à l'écran : rien ne se fait si l'une a changé de mains.
+func (s *Store) Accept(me, other int64, mine, theirs string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	var mine, theirs string
-	var offered bool
-	if err := tx.QueryRow(`SELECT figurine FROM tickets WHERE person_id=?`, me).Scan(&mine); err != nil {
-		return ErrGone
+	var n int
+	err = tx.QueryRow(`SELECT COUNT(*) FROM tickets a, tickets b, wishes w
+		WHERE a.person_id=? AND b.person_id=? AND a.person_id<>b.person_id AND a.figurine=? AND b.figurine=?
+		AND a.figurine<>'' AND b.figurine<>'' AND w.person_id=b.person_id AND w.figurine=a.figurine`,
+		me, other, mine, theirs).Scan(&n)
+	if err != nil {
+		return err
 	}
-	if err := tx.QueryRow(`SELECT figurine,offered FROM tickets WHERE person_id=?`, other).Scan(&theirs, &offered); err != nil {
-		return ErrGone
-	}
-	if me == other || mine == "" || !offered || theirs != want {
+	if n == 0 {
 		return ErrGone
 	}
 	// figurine n'est pas UNIQUE (vide avant révélation) : deux UPDATE suffisent.
 	for id, f := range map[int64]string{me: theirs, other: mine} {
-		if _, err := tx.Exec(`UPDATE tickets SET figurine=?, offered=0 WHERE person_id=?`, f, id); err != nil {
+		if _, err := tx.Exec(`UPDATE tickets SET figurine=? WHERE person_id=?`, f, id); err != nil {
+			return err
+		}
+		// une envie exaucée disparaît
+		if _, err := tx.Exec(`DELETE FROM wishes WHERE person_id=? AND figurine=?`, id, f); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
+}
+
+// Decline écarte la demande de quelqu'un pour ma figurine.
+func (s *Store) Decline(me, other int64) error {
+	_, err := s.db.Exec(`DELETE FROM wishes WHERE person_id=? AND figurine=(SELECT figurine FROM tickets WHERE person_id=?)`, other, me)
+	return err
 }
 
 // DeletePerson retire une inscription erronée et libère son numéro.
