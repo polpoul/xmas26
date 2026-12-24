@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -66,6 +67,9 @@ func main() {
 	mux.HandleFunc("POST /api/orga", a.handleOrga)
 	mux.HandleFunc("GET /api/figurines", a.handleFigurines)
 	mux.HandleFunc("GET /figurines/{name}", a.handlePhoto)
+	// aperçu du lien (WhatsApp…) : hors du dépôt, comme les photos qu'il montre
+	preview := env("PREVIEW_PATH", filepath.Join(filepath.Dir(env("DB_PATH", "./xmas26.db")), "apercu.jpg"))
+	mux.HandleFunc("GET /apercu.jpg", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, preview) })
 
 	sub, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(sub)))
