@@ -213,7 +213,7 @@ async function refresh() {
   if (!me || !draw || document.hidden || document.getElementById("reveal").open) return;
   try { show(await api("GET", "/api/draw")); } catch {}
 }
-setInterval(refresh, 15000);
+setInterval(refresh, 4000);
 document.addEventListener("visibilitychange", refresh);
 
 (async () => {

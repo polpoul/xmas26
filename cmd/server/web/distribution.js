@@ -11,7 +11,7 @@ async function load() {
     render(d);
     document.getElementById("gate").hidden = true;
     clearTimeout(timer);
-    timer = setTimeout(load, 15000);
+    timer = setTimeout(load, 4000);
   } catch (e) { toast(e.message); }
 }
 

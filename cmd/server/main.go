@@ -45,7 +45,7 @@ func main() {
 		log.Fatal(err)
 	}
 	// limite large : toute la famille partage souvent la même adresse IP
-	a := &app{st: st, rl: newLimiter(600, time.Minute), photos: env("FIGURINES_PATH", "./figurines"), code: code}
+	a := &app{st: st, rl: newLimiter(1200, time.Minute), photos: env("FIGURINES_PATH", "./figurines"), code: code}
 	if figs := a.figurines(); len(figs) > 0 {
 		if err := st.Renumber(figs, numbers(figs)); err != nil {
 			log.Fatal(err)
