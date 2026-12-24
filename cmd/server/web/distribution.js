@@ -1,17 +1,6 @@
 "use strict";
 const $code = document.getElementById("code"), $board = document.getElementById("board");
-const urls = new Map(); // photo déjà chargée → URL locale
 let code = "", timer;
-
-// Avant la révélation, les photos ne sont servies qu'avec le code organisateur.
-async function src(f) {
-  if (!urls.has(f)) {
-    const r = await fetch(`figurines/${encodeURIComponent(f)}`, {headers: {"X-Orga-Code": code}});
-    if (!r.ok) throw new Error("Photo introuvable : " + figName(f));
-    urls.set(f, URL.createObjectURL(await r.blob()));
-  }
-  return urls.get(f);
-}
 
 async function load() {
   try {
@@ -19,7 +8,6 @@ async function load() {
       body: JSON.stringify({code, action: "state"})});
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Erreur");
-    await Promise.all(d.figurines.map(src));
     render(d);
     document.getElementById("gate").hidden = true;
     clearTimeout(timer);
@@ -33,7 +21,7 @@ function render(d) {
   const held = t => `<p>${esc(t.name)}</p>${t.offered ? "<p>Proposée à l'échange</p>" : ""}`;
   const cards = d.figurines.map((f, i) => {
     const t = owner.get(f);
-    return `<article class="fig ${t && t.offered ? "offered" : ""}"><img src="${urls.get(f)}" alt="">
+    return `<article class="fig ${t && t.offered ? "offered" : ""}"><img src="figurines/${encodeURIComponent(f)}" alt="">
       <h3>${esc(figName(f))}</h3>${numberTag(d.numbers[i])}${t ? held(t) : "<p>Libre</p>"}</article>`;
   }).join("");
   $board.innerHTML = `<div class="panel narrow">${ico("info")}<p>${d.figurines.length} figurine(s), ${d.tickets.length} numéro(s) tiré(s).

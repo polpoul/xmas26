@@ -74,7 +74,7 @@ function renderIdentity() {
   const cand = state.candidates;
   document.getElementById("user").innerHTML = "";
   let html = `<div class="narrow"><div class="hero"><h1>Joyeux <em>Noël</em></h1>${divider}
-    <p>Un tirage au sort vous attend sous le sapin. Dites-nous d'abord qui vous êtes.</p></div>`;
+    <p>Un tirage au sort vous attend sous le sapin. Dites-nous d'abord qui vous êtes.</p></div><div id="wheel"></div>`;
   if (pending) {
     html += `<div class="card"><h2>Attendez…</h2>
       <p>Une personne s'appelle déjà <b>${esc(pending.name)}</b>. Vous n'êtes pas en train de vous tromper, ou de faire une farce&nbsp;?</p>
@@ -91,6 +91,7 @@ function renderIdentity() {
       <div class="actions"><button class="btn primary" id="go">Entrer dans la veillée</button></div></div>`;
   }
   $app.innerHTML = html + `</div>`;
+  $app.querySelector("#wheel").replaceWith(wheel);
   $app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => identify({name: cand.find(c => c.id == b.dataset.pick).name}, false));
   const go = $app.querySelector("#go");
   if (go) {
@@ -145,7 +146,8 @@ function show(d) {
   let h = `<div class="hero"><h1>Pour <em>${first}</em></h1>`;
   if (!mine) {
     h += `<p>Tentez votre chance : un numéro vous attend. La figurine qu'il cache sera dévoilée plus tard.</p>
-      <div class="draw">${present(0)}<button class="btn primary" id="draw" type="button">Tirer mon numéro</button></div></div>`;
+      <div class="draw"><button class="present-btn" id="gift" type="button" aria-label="Toucher le paquet pour tirer mon numéro">${present(0)}</button>
+      <button class="btn primary" id="draw" type="button">Tirer mon numéro</button></div></div>`;
   } else if (!d.revealed) {
     h += `<p>Votre numéro est tiré. Patience, la révélation approche !</p>${numberTag(mine.number)}</div>`;
   } else if (!opened) {
@@ -156,7 +158,7 @@ function show(d) {
       `<button class="btn ${mine.offered ? "" : "primary"}" id="offer" type="button">${mine.offered ? "Retirer de la bourse" : "Proposer à l'échange"}</button>`)}</div>`;
   }
   if (!d.revealed) {
-    h += `<div class="narrow">${progress(d.tickets.length, d.total)}<ul class="roll">${d.tickets.map(t =>
+    h += `<div id="wheel"></div><div class="narrow">${progress(d.tickets.length, d.total)}<ul class="roll">${d.tickets.map(t =>
       `<li>${numberTag(t.number)}<span>${esc(t.name)}</span></li>`).join("")}</ul></div>`;
   } else if (opened) {
     const others = d.tickets.filter(t => t.id !== mine.id);
@@ -167,13 +169,19 @@ function show(d) {
     if (rest.length) h += `<h2 class="section">Les autres figurines</h2><div class="figs">${rest.map(t => figCard(t)).join("")}</div>`;
   }
   $app.innerHTML = h;
+  $app.querySelector("#wheel")?.replaceWith(wheel);
 
   const on = (sel, fn) => $app.querySelectorAll(sel).forEach(b => b.onclick = () => fn(b));
   const send = async (method, path, body) => {
     try { show(await api(method, path, body)); }
     catch (e) { toast(e.message); shownState = ""; refresh(); }
   };
-  on("#draw", () => send("POST", "/api/draw"));
+  on("#draw, #gift", () => {
+    // le paquet remue un instant avant de livrer le numéro
+    $app.querySelectorAll("#draw, #gift").forEach(b => b.disabled = true);
+    $app.querySelector("#gift").classList.add("loading");
+    setTimeout(() => send("POST", "/api/draw"), 700);
+  });
   on("#open", () => revealGift(mine, () => { localStorage.setItem(openedKey(), "1"); shownState = ""; show(draw); }));
   on("#offer", () => send("PUT", "/api/offer", {offered: !mine.offered}));
   on("[data-swap]", b => {

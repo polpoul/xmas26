@@ -16,7 +16,7 @@ import (
 const defaultTotal = 20 // tant qu'aucune photo n'est déposée
 
 // figurines liste les photos (une par figurine), dans l'ordre alphabétique.
-// Elles restent sur le serveur : le dépôt est public.
+// Elles restent hors du dépôt, qui est public.
 func (a *app) figurines() []string {
 	entries, _ := os.ReadDir(a.photos)
 	out := []string{}
@@ -130,11 +130,14 @@ func (a *app) isOrga(code string) bool {
 	return subtle.ConstantTimeCompare([]byte(strings.TrimSpace(code)), []byte(a.code)) == 1
 }
 
-// handlePhoto ne sert les photos qu'après la révélation, sauf à l'organisateur.
+// handleFigurines liste les photos pour la ronde de la page d'accueil.
+func (a *app) handleFigurines(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, a.figurines())
+}
+
 func (a *app) handlePhoto(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
-	shown, err := a.st.Revealed()
-	if err != nil || !(shown || a.isOrga(r.Header.Get("X-Orga-Code"))) || !slices.Contains(a.figurines(), name) {
+	if !slices.Contains(a.figurines(), name) {
 		http.NotFound(w, r)
 		return
 	}

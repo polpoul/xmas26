@@ -66,6 +66,16 @@ main{max-width:var(--wide);margin:0 auto;padding:var(--s6) var(--s4) var(--s8)}
 .hero{text-align:center;margin-bottom:var(--s6)}
 .hero p{margin-inline:auto;color:var(--text-soft)}
 
+/* ronde des figurines */
+.wheel{position:relative;width:min(100%,30rem);aspect-ratio:1;margin:0 auto var(--s6)}
+.wheel:empty{display:none}
+.wheel img{display:block;aspect-ratio:1;object-fit:cover;background:var(--cream);border:2px solid var(--line-strong)}
+.wheel .orbit{position:absolute;width:13.5%;translate:-50% -50%;border-radius:50%;box-shadow:var(--shadow-1);transition:scale var(--mid) var(--ease)}
+.wheel .orbit.top{scale:1.25;border-color:var(--champagne);z-index:1}
+.wheel figure{position:absolute;inset:25% 28% auto;margin:0;text-align:center}
+.wheel figure img{width:100%;border-radius:var(--r-l);box-shadow:var(--shadow-2)}
+.wheel figcaption{margin-top:var(--s2);font:italic 500 var(--fs-l)/1.1 var(--serif);color:var(--accent-soft)}
+
 /* surfaces */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);padding:var(--s5);
   box-shadow:var(--shadow-2);margin-bottom:var(--s5)}
@@ -167,6 +177,8 @@ dialog p{margin-inline:auto}
 .stage .present{scale:1.35}
 .present-btn{background:none;border:0;padding:var(--s5);border-radius:var(--r-l);cursor:pointer}
 .present-btn:disabled{cursor:default}
+.draw .present{animation:breathe 2.6s ease-in-out infinite}
+.draw .loading .present{animation:shake 500ms ease-in-out infinite}
 .stage.waiting .present{animation:breathe 2.6s ease-in-out infinite}
 .stage.loading .present{animation:shake 500ms ease-in-out infinite}
 .stage.open .lid{animation:lid var(--slow) var(--ease) forwards}
