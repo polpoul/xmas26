@@ -136,20 +136,29 @@ async function renderMain() {
 
 // La suite du jeu, expliquée une fois le numéro tiré.
 const stepReveal = `<section><h2>La révélation</h2><p>Quand l'organisateur la déclenche, un paquet apparaît ici. Touchez-le pour découvrir la figurine de votre numéro.</p></section>`;
-const stepSwap = `<section><h2>Les échanges</h2><p>Une autre figurine vous plaît ? Touchez « J'aimerais bien », pour autant de figurines que vous voulez. La personne qui l'a décide : si elle accepte, vous échangez, et vos autres demandes s'annulent.</p></section>`;
+const stepSwap = `<section><h2>Les échanges</h2><p>Une autre figurine vous plaît ? Touchez « J'aimerais bien », pour autant de figurines que vous voulez. La personne qui l'a décide : si elle accepte, vous échangez. Vos autres demandes restent valables, avec votre nouvelle figurine.</p></section>`;
 
 // une nouvelle révélation change « round » : le paquet est à rouvrir
 const openedKey = () => `opened-${me.id}-${draw.round}`;
 
 // Réponses reçues à mes demandes, jusqu'à ce qu'elles soient lues.
 const noticeText = n => n.kind === "accepted"
-  ? `<b>${esc(n.other)}</b> a accepté : «&nbsp;${esc(figName(n.figurine))}&nbsp;» est à vous. Vos autres demandes sont annulées.`
+  ? `<b>${esc(n.other)}</b> a accepté : «&nbsp;${esc(figName(n.figurine))}&nbsp;» est à vous. Vos autres demandes restent valables avec cette figurine : retirez celles qui ne vous intéressent plus.`
   : `<b>${esc(n.other)}</b> préfère garder «&nbsp;${esc(figName(n.figurine))}&nbsp;».`;
 const noticesHtml = list => list.length ? `<div class="notices narrow" role="status">${list.map(n =>
   `<div class="panel">${ico(n.kind === "accepted" ? "gift" : "info")}<p>${noticeText(n)}</p></div>`).join("")}
   <button class="btn small" id="seen" type="button">Compris</button></div>` : "";
 
+// Un demandeur a échangé entre-temps : sa proposition n'est plus la même.
+function offerChanged(old, d) {
+  for (const id of d.requests) {
+    const was = old?.requests.includes(id) && old.tickets.find(t => t.id === id), t = d.tickets.find(t => t.id === id);
+    if (was && t && was.figurine !== t.figurine) toast(`${t.name} vous propose maintenant « ${figName(t.figurine)} »`);
+  }
+}
+
 function show(d) {
+  if (d.mine && d.mine.figurine === draw?.mine?.figurine) offerChanged(draw, d);
   draw = d;
   const next = JSON.stringify(d);
   if (next === shownState) return;
@@ -179,10 +188,10 @@ function show(d) {
     const others = d.tickets.filter(t => t.id !== mine.id);
     const asking = others.filter(t => d.requests.includes(t.id));
     h += `<h2 class="section">Ils aimeraient votre figurine</h2>` + (asking.length
-      ? `<div class="figs">${asking.map(t => figCard(t, `<button class="btn primary small" type="button" data-accept="${t.id}">Échanger</button>
+      ? `<p class="hint">Voici ce que chacun vous propose en échange.</p><div class="figs">${asking.map(t => figCard(t, `<button class="btn primary small" type="button" data-accept="${t.id}">Échanger</button>
           <button class="btn small" type="button" data-decline="${t.id}">Non merci</button>`)).join("")}</div>`
       : `<div class="panel narrow">${ico("info")}<p>Personne ne vous l'a demandée pour l'instant.</p></div>`);
-    if (others.length) h += `<h2 class="section">Les figurines des autres</h2><p class="hint">Cochez toutes celles que vous aimeriez bien avoir. Au premier échange accepté, vos autres demandes s'annulent.</p>
+    if (others.length) h += `<h2 class="section">Les figurines des autres</h2><p class="hint">Cochez toutes celles que vous aimeriez bien avoir. Si vous échangez, vos autres demandes proposeront votre nouvelle figurine.</p>
       <div class="figs">${others.map(t => {
         const on = d.wishes.includes(t.figurine);
         return figCard(t, `<button class="btn small ${on ? "primary" : ""}" type="button" aria-pressed="${on}" data-wish="${t.id}">${on ? "✓ Envie notée" : "J'aimerais bien"}</button>`);
@@ -213,7 +222,7 @@ function show(d) {
   });
   on("[data-accept]", b => {
     const t = by(b.dataset.accept);
-    if (!confirm(`Donner « ${figName(mine.figurine)} » à ${t.name} et recevoir « ${figName(t.figurine)} » ?${d.wishes.length ? " Vos propres demandes seront annulées." : ""}`)) return;
+    if (!confirm(`Donner « ${figName(mine.figurine)} » à ${t.name} et recevoir « ${figName(t.figurine)} » ?`)) return;
     send("POST", "/api/swap", {with: t.id, mine: mine.figurine, theirs: t.figurine});
   });
   on("#seen", () => send("POST", "/api/seen", {upTo: Math.max(...d.notices.map(n => n.id))}));

@@ -43,7 +43,7 @@ func threePlayers(t *testing.T) (*Store, []int64, func(int64) string) {
 	}
 }
 
-func TestSwapCancelsOtherWishesAndNotifies(t *testing.T) {
+func TestSwapKeepsOtherWishesAndNotifies(t *testing.T) {
 	s, id, has := threePlayers(t)
 	jean, mamie, papa := id[0], id[1], id[2]
 	fj, fm, fp := has(jean), has(mamie), has(papa)
@@ -55,12 +55,16 @@ func TestSwapCancelsOtherWishesAndNotifies(t *testing.T) {
 	if err := s.Accept(mamie, jean, fm, fj); err != nil {
 		t.Fatal(err)
 	}
-	// Papa répond trop tard : Jean garde la figurine obtenue
-	if err := s.Accept(papa, jean, fp, fm); !errors.Is(err, ErrGone) {
-		t.Fatalf("second accord : %v", err)
+	// la demande faite à Papa tient toujours, l'exaucée a disparu
+	if w, _, _ := s.Wishes(jean); len(w) != 1 || w[0] != fp {
+		t.Fatalf("demandes restantes : %v", w)
+	}
+	// Papa accepte d'après l'ancien écran (l'ancienne figurine de Jean) : refusé
+	if err := s.Accept(papa, jean, fp, fj); !errors.Is(err, ErrGone) {
+		t.Fatalf("proposition périmée : %v", err)
 	}
 	if has(jean) != fm || has(papa) != fp {
-		t.Fatal("la figurine obtenue a été reprise")
+		t.Fatal("une proposition périmée a été échangée")
 	}
 	n, err := s.Notices(jean)
 	if err != nil || len(n) != 1 || n[0].Kind != "accepted" || n[0].Other != "Mamie T" || n[0].Figurine != fm {
@@ -73,9 +77,6 @@ func TestSwapCancelsOtherWishesAndNotifies(t *testing.T) {
 		t.Fatal("message lu encore présent")
 	}
 	// refus : un seul message, même si on refuse deux fois
-	if err := s.Wish(jean, fp, true); err != nil {
-		t.Fatal(err)
-	}
 	for range 2 {
 		if err := s.Decline(papa, jean); err != nil {
 			t.Fatal(err)
@@ -83,6 +84,13 @@ func TestSwapCancelsOtherWishesAndNotifies(t *testing.T) {
 	}
 	if n, _ := s.Notices(jean); len(n) != 1 || n[0].Kind != "declined" {
 		t.Fatalf("refus : %+v", n)
+	}
+	// nouvelle demande, acceptée avec la proposition à jour
+	if err := s.Wish(jean, fp, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Accept(papa, jean, fp, fm); err != nil || has(jean) != fp || has(papa) != fm {
+		t.Fatalf("proposition à jour : %v", err)
 	}
 }
 

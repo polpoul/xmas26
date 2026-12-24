@@ -343,9 +343,9 @@ func (s *Store) Accept(me, other int64, mine, theirs string) error {
 		if _, err := tx.Exec(`UPDATE tickets SET figurine=? WHERE person_id=?`, f, id); err != nil {
 			return err
 		}
-		// les autres demandes des deux personnes tombent : sinon une seconde réponse
-		// leur reprendrait la figurine qu'elles viennent d'obtenir
-		if _, err := tx.Exec(`DELETE FROM wishes WHERE person_id=?`, id); err != nil {
+		// seule l'envie exaucée disparaît : les autres restent valables, et leurs
+		// propriétaires voient désormais la nouvelle figurine proposée en échange
+		if _, err := tx.Exec(`DELETE FROM wishes WHERE person_id=? AND figurine=?`, id, f); err != nil {
 			return err
 		}
 	}
