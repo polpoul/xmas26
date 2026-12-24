@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/polpoul/xmas26/internal/store"
+	"golang.org/x/text/unicode/norm"
 )
 
 const defaultTotal = 20 // tant qu'aucune photo n'est déposée
@@ -47,6 +48,35 @@ next:
 			}
 		}
 		out = append(out, c)
+	}
+	return out
+}
+
+// fixed : les numéros inscrits au dos des figurines. Ils ne changent plus, quelles que
+// soient les photos ajoutées ou retirées. La clé est le nom du fichier sans extension.
+var fixed = map[string]int{
+	"Caméléon vert": 11, "Chat caramel": 13, "Chat lilas": 17, "Chouette dorée": 19,
+	"Chouette noire": 23, "Dragon lilas": 29, "Dragon rouge": 31, "Dragon turquoise": 37,
+	"Hérisson caramel": 41, "Hérisson vert": 43, "Lapin lilas": 47,
+	"Ourson lilas": 53, // affiché « Panda lilas »
+	"Panda gris": 59, "Panda noir et blanc": 61, "Panda roux": 67,
+	"Raton caramel": 71, "Raton gris": 73, "Âne gris": 79,
+}
+
+// numbers rend le numéro de chaque photo, dans le même ordre. Une nouvelle photo prend
+// le nombre premier suivant, après le dernier inscrit. Sans photo : 20 numéros d'attente.
+func numbers(figs []string) []int {
+	if len(figs) == 0 {
+		return primes(defaultTotal)
+	}
+	spare := primes(len(fixed) + len(figs))[len(fixed):]
+	out := make([]int, len(figs))
+	for i, f := range figs {
+		n, ok := fixed[norm.NFC.String(strings.TrimSuffix(f, filepath.Ext(f)))]
+		if !ok {
+			n, spare = spare[0], spare[1:]
+		}
+		out[i] = n
 	}
 	return out
 }
@@ -96,7 +126,7 @@ func (a *app) handleDrawState(w http.ResponseWriter, r *http.Request, p store.Pe
 
 func (a *app) handleDraw(w http.ResponseWriter, r *http.Request, p store.Person) {
 	figs := a.figurines()
-	a.after(w, p, a.st.Draw(p.ID, figs, primes(total(figs))))
+	a.after(w, p, a.st.Draw(p.ID, figs, numbers(figs)))
 }
 
 func (a *app) handleWish(w http.ResponseWriter, r *http.Request, p store.Person) {
@@ -181,7 +211,7 @@ func (a *app) handleOrga(w http.ResponseWriter, r *http.Request) {
 	case "state":
 	case "reveal":
 		figs := a.figurines()
-		err = a.st.Reveal(figs, primes(total(figs)))
+		err = a.st.Reveal(figs, numbers(figs))
 	case "hide":
 		err = a.st.Hide()
 	case "remove":
@@ -206,5 +236,5 @@ func (a *app) handleOrga(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "erreur serveur")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"revealed": shown, "tickets": tickets, "photos": len(a.figurines()), "figurines": a.figurines(), "numbers": primes(total(a.figurines()))})
+	writeJSON(w, 200, map[string]any{"revealed": shown, "tickets": tickets, "photos": len(a.figurines()), "figurines": a.figurines(), "numbers": numbers(a.figurines())})
 }

@@ -11,3 +11,11 @@ func TestPrimes(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// Les numéros sont inscrits au dos des figurines : ajouter ou retirer une photo ne doit rien décaler.
+func TestNumbersFixed(t *testing.T) {
+	got := numbers([]string{"Abeille.jpg", "Ourson lilas.jpg", "Panda gris.jpg", "Zèbre.jpg", "Âne gris.jpg"})
+	if want := []int{83, 53, 59, 89, 79}; !slices.Equal(got, want) {
+		t.Fatal(got)
+	}
+}
