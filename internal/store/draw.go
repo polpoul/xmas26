@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"math/rand/v2"
+	"slices"
 )
 
 // Ticket : le numéro tiré, puis la figurine détenue une fois la révélation faite.
@@ -30,9 +31,10 @@ func revealed(q interface{ QueryRow(string, ...any) *sql.Row }) (bool, error) {
 
 func (s *Store) Revealed() (bool, error) { return revealed(s.db) }
 
-// Draw attribue au hasard un numéro libre entre 1 et total ; un second appel rend le même.
+// Draw attribue au hasard un numéro libre de la liste ; un second appel rend le même.
+// numbers[i] est le numéro de la photo figurines[i].
 // Après la révélation, un retardataire reçoit directement la figurine de son numéro.
-func (s *Store) Draw(personID int64, figurines []string, total int) error {
+func (s *Store) Draw(personID int64, figurines []string, numbers []int) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -42,7 +44,7 @@ func (s *Store) Draw(personID int64, figurines []string, total int) error {
 	if err != nil {
 		return err
 	}
-	numbers, held := map[int]bool{}, map[string]bool{}
+	taken, held := map[int]bool{}, map[string]bool{}
 	mine := false
 	for rows.Next() {
 		var id int64
@@ -53,7 +55,7 @@ func (s *Store) Draw(personID int64, figurines []string, total int) error {
 			return err
 		}
 		mine = mine || id == personID
-		numbers[n], held[f] = true, true
+		taken[n], held[f] = true, true
 	}
 	rows.Close()
 	if mine {
@@ -64,8 +66,8 @@ func (s *Store) Draw(personID int64, figurines []string, total int) error {
 		return err
 	}
 	var free []int
-	for n := 1; n <= total; n++ {
-		if !numbers[n] {
+	for _, n := range numbers {
+		if !taken[n] {
 			free = append(free, n)
 		}
 	}
@@ -85,6 +87,10 @@ func (s *Store) Draw(personID int64, figurines []string, total int) error {
 			return ErrFull
 		}
 		figurine = left[rand.IntN(len(left))]
+		// la figurine de son numéro, sauf si un échange l'a déjà placée ailleurs
+		if i := slices.Index(numbers, number); i < len(figurines) && !held[figurines[i]] {
+			figurine = figurines[i]
+		}
 	}
 	if _, err := tx.Exec(`INSERT INTO tickets(person_id,number,figurine) VALUES(?,?,?)`, personID, number, figurine); err != nil {
 		return err
@@ -109,8 +115,43 @@ func (s *Store) Tickets() ([]Ticket, error) {
 	return out, rows.Err()
 }
 
-// Reveal associe à chaque numéro la photo de même rang.
-func (s *Store) Reveal(figurines []string) error {
+// Renumber reprend les tickets tirés avant que les numéros changent : chacun prend
+// le numéro de sa figurine, ou à défaut un numéro libre.
+func (s *Store) Renumber(figurines []string, numbers []int) error {
+	tickets, err := s.Tickets()
+	if err != nil {
+		return err
+	}
+	taken := map[int]bool{}
+	for _, t := range tickets {
+		taken[t.Number] = true
+	}
+	for _, t := range tickets {
+		if slices.Contains(numbers, t.Number) {
+			continue
+		}
+		number := 0
+		if i := slices.Index(figurines, t.Figurine); i >= 0 && i < len(numbers) && !taken[numbers[i]] {
+			number = numbers[i]
+		}
+		for _, n := range numbers {
+			if number == 0 && !taken[n] {
+				number = n
+			}
+		}
+		if number == 0 {
+			return ErrFull
+		}
+		taken[number] = true
+		if _, err := s.db.Exec(`UPDATE tickets SET number=? WHERE person_id=?`, number, t.PersonID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Reveal donne à chaque numéro sa photo.
+func (s *Store) Reveal(figurines []string, numbers []int) error {
 	done, err := s.Revealed()
 	if err != nil || done {
 		return err
@@ -120,7 +161,7 @@ func (s *Store) Reveal(figurines []string) error {
 		return err
 	}
 	for _, t := range tickets {
-		if t.Number > len(figurines) {
+		if i := slices.Index(numbers, t.Number); i < 0 || i >= len(figurines) {
 			return ErrTooFew
 		}
 	}
@@ -130,7 +171,7 @@ func (s *Store) Reveal(figurines []string) error {
 	}
 	defer tx.Rollback()
 	for _, t := range tickets {
-		if _, err := tx.Exec(`UPDATE tickets SET figurine=? WHERE person_id=?`, figurines[t.Number-1], t.PersonID); err != nil {
+		if _, err := tx.Exec(`UPDATE tickets SET figurine=? WHERE person_id=?`, figurines[slices.Index(numbers, t.Number)], t.PersonID); err != nil {
 			return err
 		}
 	}

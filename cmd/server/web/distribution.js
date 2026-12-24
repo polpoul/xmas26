@@ -29,16 +29,16 @@ async function load() {
 
 function render(d) {
   const owner = new Map(d.tickets.filter(t => t.figurine).map(t => [t.figurine, t]));
-  const held = t => `${numberTag(t.number)}<p>${esc(t.name)}</p>${t.offered ? "<p>Proposée à l'échange</p>" : ""}`;
-  const cards = d.figurines.map(f => {
+  const held = t => `<p>${esc(t.name)}</p>${t.offered ? "<p>Proposée à l'échange</p>" : ""}`;
+  const cards = d.figurines.map((f, i) => {
     const t = owner.get(f);
     return `<article class="fig ${t && t.offered ? "offered" : ""}"><img src="${urls.get(f)}" alt="">
-      <h3>${esc(figName(f))}</h3>${t ? held(t) : d.revealed ? "<p>Libre</p>" : ""}</article>`;
+      <h3>${esc(figName(f))}</h3>${numberTag(d.numbers[i])}${t ? held(t) : d.revealed ? "<p>Libre</p>" : ""}</article>`;
   }).join("");
   const numbers = d.revealed || !d.tickets.length ? "" : `<h2 class="section">Numéros tirés</h2>
     <ul class="roll narrow">${d.tickets.map(t => `<li>${numberTag(t.number)}<span>${esc(t.name)}</span></li>`).join("")}</ul>`;
   $board.innerHTML = `<div class="panel narrow">${ico("info")}<p>${d.figurines.length} figurine(s), ${d.tickets.length} numéro(s) tiré(s).
-    ${d.revealed ? "La distribution est à jour, échanges compris." : "Qui aura quoi sera connu à la révélation."}</p></div>
+    ${d.revealed ? "La distribution est à jour, échanges compris." : "Chaque figurine a son numéro ; les noms s'y inscriront à la révélation."}</p></div>
     <div class="actions narrow"><a class="btn" href="orga.html">Retour à l'organisation</a></div>
     ${numbers}<h2 class="section">Les figurines</h2><div class="figs">${cards}</div>`;
 }

@@ -46,6 +46,11 @@ func main() {
 	}
 	// limite large : toute la famille partage souvent la même adresse IP
 	a := &app{st: st, rl: newLimiter(600, time.Minute), photos: env("FIGURINES_PATH", "./figurines"), code: code}
+	if figs := a.figurines(); len(figs) > 0 {
+		if err := st.Renumber(figs, primes(len(figs))); err != nil {
+			log.Fatal(err)
+		}
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })

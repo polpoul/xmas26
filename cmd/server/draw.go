@@ -36,6 +36,21 @@ func total(figs []string) int {
 	return len(figs)
 }
 
+// primes rend les n premiers nombres premiers à partir de 11 : un par photo, dans l'ordre.
+func primes(n int) []int {
+	out := []int{}
+next:
+	for c := 11; len(out) < n; c += 2 {
+		for d := 3; d*d <= c; d += 2 {
+			if c%d == 0 {
+				continue next
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
 // orgaCode lit le code organisateur, ou le crée au premier démarrage.
 func orgaCode(path string) (string, error) {
 	raw, err := os.ReadFile(path)
@@ -75,7 +90,7 @@ func (a *app) handleDrawState(w http.ResponseWriter, r *http.Request, p store.Pe
 
 func (a *app) handleDraw(w http.ResponseWriter, r *http.Request, p store.Person) {
 	figs := a.figurines()
-	a.after(w, p, a.st.Draw(p.ID, figs, total(figs)))
+	a.after(w, p, a.st.Draw(p.ID, figs, primes(total(figs))))
 }
 
 func (a *app) handleOffer(w http.ResponseWriter, r *http.Request, p store.Person) {
@@ -144,7 +159,8 @@ func (a *app) handleOrga(w http.ResponseWriter, r *http.Request) {
 	switch in.Action {
 	case "state":
 	case "reveal":
-		err = a.st.Reveal(a.figurines())
+		figs := a.figurines()
+		err = a.st.Reveal(figs, primes(total(figs)))
 	case "hide":
 		err = a.st.Hide()
 	case "remove":
@@ -169,5 +185,5 @@ func (a *app) handleOrga(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "erreur serveur")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"revealed": shown, "tickets": tickets, "photos": len(a.figurines()), "figurines": a.figurines()})
+	writeJSON(w, 200, map[string]any{"revealed": shown, "tickets": tickets, "photos": len(a.figurines()), "figurines": a.figurines(), "numbers": primes(total(a.figurines()))})
 }
