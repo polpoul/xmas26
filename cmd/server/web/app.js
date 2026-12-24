@@ -149,6 +149,26 @@ const noticesHtml = list => list.length ? `<div class="notices narrow" role="sta
   `<div class="panel">${ico(n.kind === "accepted" ? "gift" : "info")}<p>${noticeText(n)}</p></div>`).join("")}
   <button class="btn small" id="seen" type="button">Compris</button></div>` : "";
 
+// Quand une demande passe en tête, les cartes glissent vers leur nouvelle place.
+function othersPlaces() {
+  const grid = $app.querySelector(".others"), places = new Map();
+  if (!grid) return places;
+  const o = grid.getBoundingClientRect();
+  grid.querySelectorAll("[data-wish]").forEach(b => {
+    const r = b.closest(".fig").getBoundingClientRect();
+    places.set(b.dataset.wish, [r.left - o.left, r.top - o.top]);
+  });
+  return places;
+}
+function slideOthers(before) {
+  othersPlaces().forEach(([x, y], id) => {
+    const was = before.get(id);
+    if (!was || (was[0] === x && was[1] === y)) return;
+    $app.querySelector(`[data-wish="${id}"]`).closest(".fig").animate(
+      [{transform: `translate(${was[0] - x}px,${was[1] - y}px)`}, {transform: "none"}], {duration: 500, easing: "cubic-bezier(.16,1,.3,1)"});
+  });
+}
+
 // Un demandeur a échangé entre-temps : sa proposition n'est plus la même.
 function offerChanged(old, d) {
   for (const id of d.requests) {
@@ -185,7 +205,9 @@ function show(d) {
   } else if (opened && d.closed) {
     h += `<div class="panel narrow closed">${ico("info")}<p>Les échanges sont clos : cette figurine est la vôtre.</p></div>${feedHtml(d)}`;
   } else if (opened) {
-    const others = d.tickets.filter(t => t.id !== mine.id);
+    // mes demandes en tête, le reste dans l'ordre des numéros
+    const asked = t => d.wishes.includes(t.figurine) ? 0 : 1;
+    const others = d.tickets.filter(t => t.id !== mine.id).sort((a, b) => asked(a) - asked(b));
     const asking = others.filter(t => d.requests.includes(t.id));
     h += `<h2 class="section">Ils aimeraient votre figurine</h2>` + (asking.length
       ? `<p class="hint">Voici ce que chacun vous propose en échange.</p><div class="figs">${asking.map(t => figCard(t, `<button class="btn primary small" type="button" data-accept="${t.id}">Échanger</button>
@@ -193,12 +215,14 @@ function show(d) {
       : `<div class="panel narrow">${ico("info")}<p>Personne ne vous l'a demandée pour l'instant.</p></div>`);
     h += feedHtml(d);
     if (others.length) h += `<h2 class="section">Les figurines des autres</h2><p class="hint">Cochez toutes celles que vous aimeriez bien avoir. Si vous échangez, vos autres demandes proposeront votre nouvelle figurine.</p>
-      <div class="figs">${others.map(t => {
+      <div class="figs others">${others.map(t => {
         const on = d.wishes.includes(t.figurine);
         return figCard(t, `<button class="btn small ${on ? "primary" : ""}" type="button" aria-pressed="${on}" data-wish="${t.id}">${on ? "✓ Envie notée" : "J'aimerais bien"}</button>`);
       }).join("")}</div>`;
   }
+  const before = othersPlaces();
   $app.innerHTML = h;
+  slideOthers(before);
   $app.querySelector("#wheel")?.replaceWith(wheel);
   bindFeed($app, () => { shownState = ""; show(draw); });
 

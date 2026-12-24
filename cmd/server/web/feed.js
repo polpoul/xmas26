@@ -11,7 +11,7 @@ const CHATS = [
   ["Tu dirais quoi de {o} ? Regarde cette bouille.", "J'ai craqué. {v} est à toi."],
   ["Le Père Noël s'est trompé de paquet : {v}, c'était pour moi.", "Et {o} pour moi, évidemment. On corrige ça !"],
 ];
-const FEED_SHORT = 1; // le dernier échange, les autres sur demande
+const FEED_SHORT = 2; // les deux derniers échanges, les autres sur demande
 let feedAll = false;
 
 const feedKey = () => `feed-${me.id}-${draw.round}`;

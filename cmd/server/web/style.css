@@ -280,3 +280,13 @@ dialog p{margin-inline:auto}
 @keyframes thinking{0%,95%{opacity:1}to{opacity:0}}
 @keyframes dot{to{transform:translateY(-5px)}}
 @keyframes hop{40%{transform:translateY(-16px) rotate(-14deg)}70%{transform:rotate(8deg)}}
+
+/* les figurines des autres : 3 par ligne sur téléphone, 6 dès que la place le permet */
+.others{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2)}
+.others .fig{padding:var(--s2);border-radius:var(--r-m)}
+.others .fig img{border-radius:var(--r-s)}
+.others h3{font-size:var(--fs-m)}
+.others .fig .btn{min-height:44px;padding:var(--s1);font-size:.8125rem}
+@media (min-width:760px){
+  .others{grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--s3)}
+}
