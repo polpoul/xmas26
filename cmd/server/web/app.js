@@ -134,6 +134,10 @@ async function renderMain() {
   }
 }
 
+// La suite du jeu, expliquée une fois le numéro tiré.
+const stepReveal = `<section><h2>La révélation</h2><p>Quand l'organisateur la déclenche, un paquet apparaît ici. Touchez-le pour découvrir la figurine de votre numéro.</p></section>`;
+const stepSwap = `<section><h2>Les échanges</h2><p>Votre figurine ne vous emballe pas ? Proposez-la à l'échange. Et pour en prendre une proposée par quelqu'un, donnez la vôtre : l'échange est immédiat.</p></section>`;
+
 const openedKey = () => `opened-${me.id}`;
 
 function show(d) {
@@ -149,10 +153,11 @@ function show(d) {
       <div class="draw"><button class="present-btn" id="gift" type="button" aria-label="Toucher le paquet pour tirer mon numéro">${present(0)}</button>
       <button class="btn primary" id="draw" type="button">Tirer mon numéro</button></div></div>`;
   } else if (!d.revealed) {
-    h += `<p>Votre numéro est tiré. Patience, la révélation approche !</p>${numberTag(mine.number)}</div>`;
+    h += `<p>Votre numéro est tiré. Patience, la révélation approche !</p>${numberTag(mine.number)}</div>
+      <div class="steps">${stepReveal}${stepSwap}</div>`;
   } else if (!opened) {
     h += `<p>C'est l'heure : découvrez la figurine du numéro ${mine.number}.</p>
-      <div class="draw">${present(mine.number)}<button class="btn primary" id="open" type="button">Ouvrir mon paquet</button></div></div>`;
+      <div class="draw">${present(mine.number)}<button class="btn primary" id="open" type="button">Ouvrir mon paquet</button></div></div><div class="steps">${stepSwap}</div>`;
   } else {
     h += `${divider}</div><div class="narrow mine">${figCard(mine,
       `<button class="btn ${mine.offered ? "" : "primary"}" id="offer" type="button">${mine.offered ? "Retirer de la bourse" : "Proposer à l'échange"}</button>`)}</div>`;
