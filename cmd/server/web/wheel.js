@@ -16,7 +16,7 @@ async function startWheel() {
   let top = -1, turn = 0, last = 0, paused = false;
   wheel.onclick = () => paused = !paused;
   const frame = ms => {
-    if (!paused && last) turn += Math.min(ms - last, 100) / 40000 * 2 * Math.PI; // un tour en 40 s
+    if (!paused && last) turn += Math.min(ms - last, 100) / 22000 * 2 * Math.PI; // un tour en 22 s
     last = ms;
     items.forEach((el, i) => {
       el.style.left = `${50 + 43 * Math.sin(i * step + turn)}%`;

@@ -47,6 +47,46 @@ function sparkles(stage) {
   }
 }
 
+function confetti(box) {
+  const colors = ["#D8B66A", "#F1DDAA", "#A7473D", "#F8F3E9", "#2c6b50"];
+  for (let i = 0; i < 90; i++) {
+    const el = document.createElement("i");
+    el.className = "confetti";
+    el.style.left = `${Math.random() * 100}vw`;
+    el.style.background = colors[i % colors.length];
+    el.style.setProperty("--drift", `${Math.random() * 160 - 80}px`);
+    el.style.setProperty("--spin", `${Math.random() * 1080 - 540}deg`);
+    el.style.animationDuration = `${1.8 + Math.random() * 1.6}s`;
+    el.style.animationDelay = `${Math.random() * .7}s`;
+    el.onanimationend = () => el.remove();
+    box.append(el);
+  }
+}
+
+// Modale du tirage : le paquet s'agite, puis le numéro en jaillit.
+function drawScene() {
+  const d = document.getElementById("reveal");
+  d.innerHTML = `<button class="close" type="button" aria-label="Fermer">${ico("x")}</button>
+    <div class="stage loading">${present(0)}</div>
+    <div class="after" aria-live="polite"><h2>Le paquet s'agite…</h2></div>`;
+  d.querySelector(".close").onclick = () => d.close();
+  d.onclick = e => { if (e.target === d) d.close(); };
+  d.showModal();
+  return {
+    close: () => d.close(),
+    open(number) {
+      const stage = d.querySelector(".stage");
+      stage.className = "stage open";
+      sparkles(stage);
+      setTimeout(() => sparkles(stage), 450);
+      confetti(d);
+      d.querySelector(".after").innerHTML = `<div class="burst">${numberTag(number)}<h2>C'est votre numéro !</h2>
+        <button class="btn primary" type="button">Continuer</button></div>`;
+      d.querySelector(".burst .btn").onclick = () => d.close();
+    },
+  };
+}
+
 // Modale de révélation : emballé → ouverture → figurine.
 function revealGift(ticket, onOpen) {
   const d = document.getElementById("reveal");
@@ -62,6 +102,7 @@ function revealGift(ticket, onOpen) {
     btn.disabled = true;
     stage.className = "stage open";
     sparkles(stage);
+    confetti(d);
     d.querySelector(".after").innerHTML = `<div class="reveal">${photo(ticket.figurine)}<h2>${esc(figName(ticket.figurine))}</h2></div>`;
     if (onOpen) onOpen();
   };

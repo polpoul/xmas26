@@ -176,11 +176,14 @@ function show(d) {
     try { show(await api(method, path, body)); }
     catch (e) { toast(e.message); shownState = ""; refresh(); }
   };
-  on("#draw, #gift", () => {
-    // le paquet remue un instant avant de livrer le numéro
-    $app.querySelectorAll("#draw, #gift").forEach(b => b.disabled = true);
-    $app.querySelector("#gift").classList.add("loading");
-    setTimeout(() => send("POST", "/api/draw"), 700);
+  on("#draw, #gift", async () => {
+    const stage = drawScene();
+    try {
+      // le paquet s'agite au moins 1,4 s avant de s'ouvrir
+      const [next] = await Promise.all([api("POST", "/api/draw"), new Promise(r => setTimeout(r, 1400))]);
+      stage.open(next.mine.number);
+      show(next);
+    } catch (e) { stage.close(); toast(e.message); shownState = ""; refresh(); }
   });
   on("#open", () => revealGift(mine, () => { localStorage.setItem(openedKey(), "1"); shownState = ""; show(draw); }));
   on("#offer", () => send("PUT", "/api/offer", {offered: !mine.offered}));
