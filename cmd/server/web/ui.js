@@ -20,8 +20,11 @@ const divider = `<div class="divider" aria-hidden="true"><svg viewBox="0 0 260 2
 const progress = (done, total) => `<div class="progress"><p>${done} numéro${done > 1 ? "s" : ""} tiré${done > 1 ? "s" : ""} sur ${total}</p>
   <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}">
   <div class="progress-fill" style="transform:scaleX(${total ? done / total : 0})"></div></div></div>`;
-// « Le renne.jpg » → « Le renne »
-const figName = f => f.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ");
+// « Le renne.jpg » → « Le renne ». RENAMED corrige un nom affiché sans renommer la photo :
+// l'ordre des fichiers fixe le numéro de chaque figurine.
+const RENAMED = {"Ourson lilas": "Panda lilas"};
+const baseName = f => f.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ");
+const figName = f => RENAMED[baseName(f)] || baseName(f);
 const photo = f => `<img src="figurines/${encodeURIComponent(f)}" alt="${esc(figName(f))}">`;
 // Carte figurine : photo, nom, détenteur et action éventuelle.
 const figCard = (t, action = "") => `<article class="fig">${photo(t.figurine)}
