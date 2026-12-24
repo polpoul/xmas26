@@ -18,7 +18,7 @@ async function load() {
 function render(d) {
   // avant la révélation, le numéro désigne la figurine ; après, les échanges comptent
   const owner = new Map(d.tickets.map(t => [d.revealed ? t.figurine : d.figurines[d.numbers.indexOf(t.number)], t]));
-  const held = t => `<p><strong>${esc(t.name)}</strong></p>`;
+  const held = t => `<p class="holder"><strong>${esc(t.name)}</strong></p>`;
   const cards = d.figurines.map((f, i) => {
     const t = owner.get(f);
     return `<article class="fig"><img src="figurines/${encodeURIComponent(f)}" alt="">

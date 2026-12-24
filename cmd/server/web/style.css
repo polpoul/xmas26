@@ -238,3 +238,6 @@ dialog p{margin-inline:auto}
 @media (prefers-reduced-motion:reduce){
   .snow,.loading-block .ico{animation:none}
 }
+
+/* distribution : nom du propriétaire */
+.fig .holder { font-size: 1.35rem; line-height: 1.25; overflow-wrap: anywhere; }
