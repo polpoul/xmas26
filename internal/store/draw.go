@@ -82,6 +82,37 @@ type Notice struct {
 	Figurine string `json:"figurine"` // la figurine demandée
 }
 
+// Swap : un échange conclu, pour le fil affiché à tous.
+type Swap struct {
+	ID      int64  `json:"id"`
+	AskerID int64  `json:"askerId"`
+	Asker   string `json:"asker"`
+	OwnerID int64  `json:"ownerId"`
+	Owner   string `json:"owner"`
+	Offered string `json:"offered"` // donnée par le demandeur
+	Wanted  string `json:"wanted"`  // donnée par le propriétaire
+	At      string `json:"at"`
+}
+
+// Swaps rend les échanges conclus, le plus récent d'abord.
+func (s *Store) Swaps() ([]Swap, error) {
+	rows, err := s.db.Query(`SELECT s.id,a.id,a.name,o.id,o.name,s.offered,s.wanted,s.at FROM swaps s
+		JOIN persons a ON a.id=s.asker_id JOIN persons o ON o.id=s.owner_id ORDER BY s.id DESC LIMIT 50`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Swap{}
+	for rows.Next() {
+		var x Swap
+		if err := rows.Scan(&x.ID, &x.AskerID, &x.Asker, &x.OwnerID, &x.Owner, &x.Offered, &x.Wanted, &x.At); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
 const addNotice = `INSERT INTO notices(person_id,kind,other,figurine) SELECT ?,?,name,? FROM persons WHERE id=?`
 
 func (s *Store) Notices(me int64) ([]Notice, error) {
@@ -264,7 +295,7 @@ func (s *Store) Reveal(figurines []string, numbers []int) error {
 
 // Hide annule la révélation (et les échanges) ; les numéros sont conservés.
 func (s *Store) Hide() error {
-	_, err := s.db.Exec(`UPDATE tickets SET figurine=''; DELETE FROM wishes; DELETE FROM notices; DELETE FROM flags WHERE name IN ('revealed','closed')`)
+	_, err := s.db.Exec(`UPDATE tickets SET figurine=''; DELETE FROM wishes; DELETE FROM notices; DELETE FROM swaps; DELETE FROM flags WHERE name IN ('revealed','closed')`)
 	return err
 }
 
@@ -350,6 +381,9 @@ func (s *Store) Accept(me, other int64, mine, theirs string) error {
 		}
 	}
 	if _, err := tx.Exec(addNotice, other, "accepted", mine, me); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO swaps(asker_id,owner_id,offered,wanted,at) VALUES(?,?,?,?,?)`, other, me, theirs, mine, now()); err != nil {
 		return err
 	}
 	return tx.Commit()

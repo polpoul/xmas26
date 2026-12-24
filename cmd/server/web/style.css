@@ -247,3 +247,36 @@ dialog p{margin-inline:auto}
 .notices .panel{margin-bottom:var(--s3);text-align:left}
 .fig .back{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-m)}
 .closed{margin-top:var(--s5)}
+
+/* fil des échanges */
+.feed{max-width:var(--measure);margin:0 auto}
+.feed ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--s6)}
+.chat{display:grid;gap:var(--s3)}
+.say{display:flex;align-items:flex-end;gap:var(--s3);max-width:92%}
+.say.answer{flex-direction:row-reverse;justify-self:end}
+.say img{width:76px;height:76px;flex:none;object-fit:cover;border-radius:50%;background:var(--cream);border:2px solid var(--gold)}
+.bubble{position:relative;padding:var(--s3) var(--s4);border-radius:var(--r-l);box-shadow:var(--shadow-1)}
+.ask .bubble{background:var(--surface-paper);color:var(--text-on-paper);border-bottom-left-radius:4px}
+.answer .bubble{background:var(--gold);color:var(--night);border-bottom-right-radius:4px}
+.bubble p{margin:0;line-height:1.4}
+.who{display:block;font-size:var(--fs-s);font-weight:700}
+.chat time{justify-self:center;font-size:var(--fs-s);color:var(--text-soft)}
+.more{margin-top:var(--s5);text-align:center}
+.dots{position:absolute;left:var(--s4);bottom:var(--s4);display:flex;gap:5px;opacity:0}
+.dots i{width:8px;height:8px;border-radius:50%;background:currentColor}
+/* un échange tout frais : la demande arrive, l'autre réfléchit, puis répond */
+.fresh:not(.play)>*{opacity:0}
+.play .ask{animation:pop-in 500ms var(--ease) backwards}
+.play .answer{animation:pop-in 500ms var(--ease) 1100ms backwards}
+.play .answer p{animation:appear 250ms linear 2900ms backwards}
+.play .answer .dots{animation:thinking 1500ms linear 1400ms backwards}
+.play .answer .dots i{animation:dot 500ms ease-in-out infinite alternate}
+.play .answer .dots i:nth-child(2){animation-delay:150ms}
+.play .answer .dots i:nth-child(3){animation-delay:300ms}
+.play .say img{animation:hop 700ms var(--ease) 3100ms}
+.play time{animation:appear 400ms linear 3400ms backwards}
+@keyframes pop-in{from{opacity:0;transform:translateY(20px) scale(.85)}}
+@keyframes appear{from{opacity:0}}
+@keyframes thinking{0%,95%{opacity:1}to{opacity:0}}
+@keyframes dot{to{transform:translateY(-5px)}}
+@keyframes hop{40%{transform:translateY(-16px) rotate(-14deg)}70%{transform:rotate(8deg)}}

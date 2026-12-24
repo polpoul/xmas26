@@ -114,6 +114,10 @@ func TestCloseAndRound(t *testing.T) {
 	if err := s.Accept(id[1], id[0], fm, has(id[0])); err != nil {
 		t.Fatalf("après réouverture : %v", err)
 	}
+	sw, err := s.Swaps()
+	if err != nil || len(sw) != 1 || sw[0].Asker != "Jean T" || sw[0].Owner != "Mamie T" || sw[0].Wanted != fm || sw[0].Offered != has(id[1]) {
+		t.Fatalf("fil des échanges : %+v %v", sw, err)
+	}
 	first, _ := s.Round()
 	_ = s.SetClosed(true)
 	if err := s.Hide(); err != nil {
@@ -121,6 +125,9 @@ func TestCloseAndRound(t *testing.T) {
 	}
 	if err := s.Reveal([]string{"a.jpg", "b.jpg", "c.jpg"}, []int{11, 13, 17}); err != nil {
 		t.Fatal(err)
+	}
+	if sw, _ := s.Swaps(); len(sw) != 0 {
+		t.Fatal("le fil doit repartir de zéro")
 	}
 	second, _ := s.Round()
 	closed, _ := s.Closed()

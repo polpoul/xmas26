@@ -134,12 +134,13 @@ func (a *app) drawState(w http.ResponseWriter, p store.Person) {
 	closed, err1 := a.st.Closed()
 	round, err2 := a.st.Round()
 	notices, err3 := a.st.Notices(p.ID)
-	if errors.Join(err1, err2, err3) != nil {
+	swaps, err4 := a.st.Swaps()
+	if errors.Join(err1, err2, err3, err4) != nil {
 		fail(w, 500, "erreur serveur")
 		return
 	}
 	writeJSON(w, 200, map[string]any{"revealed": shown, "total": total(a.figurines()), "mine": mine, "tickets": tickets,
-		"wishes": wishes, "requests": requests, "closed": closed, "round": round, "notices": notices})
+		"wishes": wishes, "requests": requests, "closed": closed, "round": round, "notices": notices, "swaps": swaps})
 }
 
 func (a *app) handleDrawState(w http.ResponseWriter, r *http.Request, p store.Person) {

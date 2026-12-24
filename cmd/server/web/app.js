@@ -158,6 +158,7 @@ function offerChanged(old, d) {
 }
 
 function show(d) {
+  announceSwaps(draw, d);
   if (d.mine && d.mine.figurine === draw?.mine?.figurine) offerChanged(draw, d);
   draw = d;
   const next = JSON.stringify(d);
@@ -175,7 +176,7 @@ function show(d) {
       <div class="steps">${stepReveal}${stepSwap}</div>`;
   } else if (!opened) {
     h += `<p>C'est l'heure : découvrez la figurine du numéro ${mine.number}.</p>
-      <div class="draw">${present(mine.number)}<button class="btn primary" id="open" type="button">Ouvrir mon paquet</button></div></div>${d.closed ? "" : `<div class="steps">${stepSwap}</div>`}`;
+      <div class="draw">${present(mine.number)}<button class="btn primary" id="open" type="button">Ouvrir mon paquet</button></div></div>${d.closed ? "" : `<div class="steps">${stepSwap}</div>`}${d.swaps.length ? feedHtml(d) : ""}`;
   } else {
     h += `${divider}</div>${noticesHtml(d.notices)}<div class="narrow mine">${figCard(mine, `<p class="back">Numéro au dos ${numberTag(mine.number)}</p>`)}</div>`;
   }
@@ -183,7 +184,7 @@ function show(d) {
     h += `<div id="wheel"></div><div class="narrow">${progress(d.tickets.length, d.total)}<ul class="roll">${d.tickets.map(t =>
       `<li>${avatar(t.name)}<span>${esc(t.name)}</span></li>`).join("")}</ul></div>`;
   } else if (opened && d.closed) {
-    h += `<div class="panel narrow closed">${ico("info")}<p>Les échanges sont clos : cette figurine est la vôtre.</p></div>`;
+    h += `<div class="panel narrow closed">${ico("info")}<p>Les échanges sont clos : cette figurine est la vôtre.</p></div>${feedHtml(d)}`;
   } else if (opened) {
     const others = d.tickets.filter(t => t.id !== mine.id);
     const asking = others.filter(t => d.requests.includes(t.id));
@@ -191,6 +192,7 @@ function show(d) {
       ? `<p class="hint">Voici ce que chacun vous propose en échange.</p><div class="figs">${asking.map(t => figCard(t, `<button class="btn primary small" type="button" data-accept="${t.id}">Échanger</button>
           <button class="btn small" type="button" data-decline="${t.id}">Non merci</button>`)).join("")}</div>`
       : `<div class="panel narrow">${ico("info")}<p>Personne ne vous l'a demandée pour l'instant.</p></div>`);
+    h += feedHtml(d);
     if (others.length) h += `<h2 class="section">Les figurines des autres</h2><p class="hint">Cochez toutes celles que vous aimeriez bien avoir. Si vous échangez, vos autres demandes proposeront votre nouvelle figurine.</p>
       <div class="figs">${others.map(t => {
         const on = d.wishes.includes(t.figurine);
@@ -199,6 +201,7 @@ function show(d) {
   }
   $app.innerHTML = h;
   $app.querySelector("#wheel")?.replaceWith(wheel);
+  bindFeed($app, () => { shownState = ""; show(draw); });
 
   const on = (sel, fn) => $app.querySelectorAll(sel).forEach(b => b.onclick = () => fn(b));
   const send = async (method, path, body) => {
