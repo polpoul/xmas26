@@ -16,7 +16,7 @@ Une veillée de Noël en famille : vert sapin, lumière dorée, papier cadeau. V
 `--surface` #153a2d (cartes), `--text-soft` #c9d6c6, `--text-on-paper` #173327. L'or reste rare ; jamais de rouge vif.
 
 ## Typographie
-Titres : **Fraunces** (italique pour le mot mis en lumière). Texte : **Figtree**. Polices auto-hébergées.
+Titres : **Gloock** (une seule graisse, sans italique : le mot mis en lumière passe en champagne). Texte : **Figtree**. Polices auto-hébergées.
 Échelle : `xs` .75 · `s` .875 · `m` 1.0625 · `l` 1.375 · `xl` 1.875 rem · `display` clamp(2.5rem, 9vw, 4.5rem).
 `.label` : capitales espacées (.14em), pour des métadonnées, pas au-dessus d'un titre.
 
