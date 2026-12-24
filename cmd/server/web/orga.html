@@ -16,7 +16,8 @@
 </header>
 <main><div class="narrow">
   <div class="hero"><h1>Organisation</h1></div>
-  <div class="card"><label for="code">Code organisateur</label><input id="code" type="password" autocomplete="current-password">
+  <div class="card" id="gate"><label for="code">Code organisateur</label><input id="code" type="password" autocomplete="current-password" autocapitalize="none">
+  <div class="panel alert" id="error" role="alert" hidden></div>
   <div class="actions"><button class="btn primary" id="enter" type="button">Voir le tirage</button></div></div>
   <div id="board"></div>
 </div></main>

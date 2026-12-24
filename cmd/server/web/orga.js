@@ -8,7 +8,15 @@ async function orga(action, id) {
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Erreur");
     draw(d);
-  } catch (e) { toast(e.message); }
+    document.getElementById("gate").hidden = true;
+    $code.blur();
+    scrollTo(0, 0);
+  } catch (e) {
+    const box = document.getElementById("error");
+    if (document.getElementById("gate").hidden) return toast(e.message);
+    box.innerHTML = `${ico("alert")}<p>${esc(e.message)}</p>`;
+    box.hidden = false;
+  }
 }
 
 function draw(d) {

@@ -175,7 +175,7 @@ func (a *app) after(w http.ResponseWriter, p store.Person, err error) {
 }
 
 func (a *app) isOrga(code string) bool {
-	return subtle.ConstantTimeCompare([]byte(strings.TrimSpace(code)), []byte(a.code)) == 1
+	return subtle.ConstantTimeCompare([]byte(strings.ToLower(strings.TrimSpace(code))), []byte(strings.ToLower(a.code))) == 1
 }
 
 // handleFigurines liste les photos pour la ronde de la page d'accueil.
