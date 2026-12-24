@@ -11,10 +11,13 @@ async function startWheel() {
   wheel.innerHTML = figs.map(f => `<img class="orbit" src="figurines/${encodeURIComponent(f)}" alt="">`).join("")
     + `<figure><img alt=""><figcaption></figcaption></figure>`;
   const items = [...wheel.querySelectorAll(".orbit")], big = wheel.querySelector("figure img"), name = wheel.querySelector("figcaption");
-  const step = 2 * Math.PI / figs.length, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let top = -1;
+  const step = 2 * Math.PI / figs.length;
+  // la ronde tourne même avec les animations réduites (c'est son objet) ; un toucher l'arrête
+  let top = -1, turn = 0, last = 0, paused = false;
+  wheel.onclick = () => paused = !paused;
   const frame = ms => {
-    const turn = still ? 0 : ms / 72000 * 2 * Math.PI; // un tour en 72 s
+    if (!paused && last) turn += Math.min(ms - last, 100) / 40000 * 2 * Math.PI; // un tour en 40 s
+    last = ms;
     items.forEach((el, i) => {
       el.style.left = `${50 + 43 * Math.sin(i * step + turn)}%`;
       el.style.top = `${50 - 43 * Math.cos(i * step + turn)}%`;
@@ -27,7 +30,7 @@ async function startWheel() {
       name.textContent = figName(figs[k]);
       top = k;
     }
-    if (!still) requestAnimationFrame(frame);
+    requestAnimationFrame(frame);
   };
   frame(0);
 }
