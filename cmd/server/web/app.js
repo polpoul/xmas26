@@ -158,7 +158,6 @@ function offerChanged(old, d) {
 }
 
 function show(d) {
-  announceSwaps(draw, d);
   if (d.mine && d.mine.figurine === draw?.mine?.figurine) offerChanged(draw, d);
   draw = d;
   const next = JSON.stringify(d);

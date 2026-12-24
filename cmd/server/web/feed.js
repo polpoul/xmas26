@@ -11,7 +11,7 @@ const CHATS = [
   ["Tu dirais quoi de {o} ? Regarde cette bouille.", "J'ai craqué. {v} est à toi."],
   ["Le Père Noël s'est trompé de paquet : {v}, c'était pour moi.", "Et {o} pour moi, évidemment. On corrige ça !"],
 ];
-const FEED_SHORT = 3;
+const FEED_SHORT = 1; // le dernier échange, les autres sur demande
 let feedAll = false;
 
 const feedKey = () => `feed-${me.id}-${draw.round}`;
@@ -34,7 +34,7 @@ function feedHtml(d) {
   const list = feedAll ? d.swaps : d.swaps.slice(0, FEED_SHORT), seen = feedSeen();
   return `<section class="feed"><h2 class="section">Le fil des échanges</h2>` + (list.length
     ? `<ul>${list.map(s => chat(s, s.id > seen)).join("")}</ul>` + (d.swaps.length > FEED_SHORT
-      ? `<div class="more"><button class="btn small" id="feed-more" type="button">${feedAll ? "Réduire le fil" : `Voir les ${d.swaps.length} échanges`}</button></div>` : "")
+      ? `<div class="more"><button class="btn small" id="feed-more" type="button">${feedAll ? "Réduire le fil" : `Voir les ${d.swaps.length} derniers échanges`}</button></div>` : "")
     : `<p class="hint">${d.closed ? "Aucun échange cette année : tout le monde était comblé." : "Pas encore d'échange. Qui osera se lancer ?"}</p>`) + `</section>`;
 }
 
@@ -51,12 +51,4 @@ function bindFeed(root, redraw) {
   root.querySelectorAll(".chat.fresh").forEach(el => feedWatch.observe(el));
   const more = root.querySelector("#feed-more");
   if (more) more.onclick = () => { feedAll = !feedAll; redraw(); };
-}
-
-// Annonce les échanges des autres survenus depuis le dernier état.
-function announceSwaps(old, d) {
-  if (!old || old.round !== d.round) return;
-  const last = old.swaps[0]?.id || 0;
-  const s = d.swaps.find(x => x.id > last && x.askerId !== me.id && x.ownerId !== me.id);
-  if (s) toast(`${s.asker} et ${s.owner} viennent d'échanger !`);
 }

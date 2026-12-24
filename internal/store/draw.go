@@ -97,7 +97,7 @@ type Swap struct {
 // Swaps rend les échanges conclus, le plus récent d'abord.
 func (s *Store) Swaps() ([]Swap, error) {
 	rows, err := s.db.Query(`SELECT s.id,a.id,a.name,o.id,o.name,s.offered,s.wanted,s.at FROM swaps s
-		JOIN persons a ON a.id=s.asker_id JOIN persons o ON o.id=s.owner_id ORDER BY s.id DESC LIMIT 50`)
+		JOIN persons a ON a.id=s.asker_id JOIN persons o ON o.id=s.owner_id ORDER BY s.id DESC LIMIT 10`)
 	if err != nil {
 		return nil, err
 	}
