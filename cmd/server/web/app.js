@@ -164,7 +164,7 @@ function show(d) {
   }
   if (!d.revealed) {
     h += `<div id="wheel"></div><div class="narrow">${progress(d.tickets.length, d.total)}<ul class="roll">${d.tickets.map(t =>
-      `<li>${numberTag(t.number)}<span>${esc(t.name)}</span></li>`).join("")}</ul></div>`;
+      `<li>${avatar(t.name)}<span>${esc(t.name)}</span></li>`).join("")}</ul></div>`;
   } else if (opened) {
     const others = d.tickets.filter(t => t.id !== mine.id);
     const offers = others.filter(t => t.offered), rest = others.filter(t => !t.offered);
