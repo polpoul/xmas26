@@ -94,8 +94,23 @@ func orgaCode(path string) (string, error) {
 	return code, os.WriteFile(path, []byte(code+"\n"), 0o600)
 }
 
-func (a *app) drawState(w http.ResponseWriter, p store.Person) {
+// tickets rend les tickets avec le numéro à utiliser : une fois la figurine connue, c'est
+// celui inscrit à son dos (il change donc après un échange), sinon celui tiré.
+func (a *app) tickets() ([]store.Ticket, error) {
 	tickets, err := a.st.Tickets()
+	figs := a.figurines()
+	nums := numbers(figs)
+	for i, t := range tickets {
+		if j := slices.Index(figs, t.Figurine); j >= 0 {
+			tickets[i].Number = nums[j]
+		}
+	}
+	slices.SortFunc(tickets, func(x, y store.Ticket) int { return x.Number - y.Number })
+	return tickets, err
+}
+
+func (a *app) drawState(w http.ResponseWriter, p store.Person) {
+	tickets, err := a.tickets()
 	if err != nil {
 		fail(w, 500, "erreur serveur")
 		return
@@ -116,8 +131,15 @@ func (a *app) drawState(w http.ResponseWriter, p store.Person) {
 		fail(w, 500, "erreur serveur")
 		return
 	}
+	closed, err1 := a.st.Closed()
+	round, err2 := a.st.Round()
+	notices, err3 := a.st.Notices(p.ID)
+	if errors.Join(err1, err2, err3) != nil {
+		fail(w, 500, "erreur serveur")
+		return
+	}
 	writeJSON(w, 200, map[string]any{"revealed": shown, "total": total(a.figurines()), "mine": mine, "tickets": tickets,
-		"wishes": wishes, "requests": requests})
+		"wishes": wishes, "requests": requests, "closed": closed, "round": round, "notices": notices})
 }
 
 func (a *app) handleDrawState(w http.ResponseWriter, r *http.Request, p store.Person) {
@@ -162,10 +184,20 @@ func (a *app) handleDecline(w http.ResponseWriter, r *http.Request, p store.Pers
 	a.after(w, p, a.st.Decline(p.ID, in.With))
 }
 
+func (a *app) handleSeen(w http.ResponseWriter, r *http.Request, p store.Person) {
+	var in struct {
+		UpTo int64 `json:"upTo"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	a.after(w, p, a.st.Seen(p.ID, in.UpTo))
+}
+
 // after répond avec l'état à jour, ou l'erreur métier.
 func (a *app) after(w http.ResponseWriter, p store.Person, err error) {
 	switch {
-	case errors.Is(err, store.ErrFull), errors.Is(err, store.ErrGone):
+	case errors.Is(err, store.ErrFull), errors.Is(err, store.ErrGone), errors.Is(err, store.ErrClosed):
 		fail(w, 409, err.Error())
 	case err != nil:
 		fail(w, 500, "erreur serveur")
@@ -214,27 +246,34 @@ func (a *app) handleOrga(w http.ResponseWriter, r *http.Request) {
 		err = a.st.Reveal(figs, numbers(figs))
 	case "hide":
 		err = a.st.Hide()
+	case "close":
+		err = a.st.SetClosed(true)
+	case "reopen":
+		err = a.st.SetClosed(false)
 	case "remove":
 		err = a.st.DeletePerson(in.ID)
 	default:
 		fail(w, 400, "action inconnue")
 		return
 	}
-	if errors.Is(err, store.ErrTooFew) {
+	if errors.Is(err, store.ErrTooFew) || errors.Is(err, store.ErrHidden) {
 		fail(w, 409, err.Error())
 		return
 	}
 	var tickets []store.Ticket
-	var shown bool
+	var shown, closed bool
 	if err == nil {
-		tickets, err = a.st.Tickets()
+		tickets, err = a.tickets()
 	}
 	if err == nil {
 		shown, err = a.st.Revealed()
+	}
+	if err == nil {
+		closed, err = a.st.Closed()
 	}
 	if err != nil {
 		fail(w, 500, "erreur serveur")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"revealed": shown, "tickets": tickets, "photos": len(a.figurines()), "figurines": a.figurines(), "numbers": numbers(a.figurines())})
+	writeJSON(w, 200, map[string]any{"revealed": shown, "closed": closed, "tickets": tickets, "photos": len(a.figurines()), "figurines": a.figurines(), "numbers": numbers(a.figurines())})
 }

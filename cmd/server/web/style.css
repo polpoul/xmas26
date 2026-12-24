@@ -241,3 +241,9 @@ dialog p{margin-inline:auto}
 
 /* distribution : nom du propriétaire */
 .fig .holder { font-size: 1.35rem; line-height: 1.25; overflow-wrap: anywhere; }
+
+/* réponses aux demandes, numéro au dos */
+.notices{margin-bottom:var(--s5);text-align:center}
+.notices .panel{margin-bottom:var(--s3);text-align:left}
+.fig .back{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-m)}
+.closed{margin-top:var(--s5)}

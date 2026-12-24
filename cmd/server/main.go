@@ -62,6 +62,7 @@ func main() {
 	mux.HandleFunc("PUT /api/wish", a.auth(a.handleWish))
 	mux.HandleFunc("POST /api/decline", a.auth(a.handleDecline))
 	mux.HandleFunc("POST /api/swap", a.auth(a.handleSwap))
+	mux.HandleFunc("POST /api/seen", a.auth(a.handleSeen))
 	mux.HandleFunc("POST /api/orga", a.handleOrga)
 	mux.HandleFunc("GET /api/figurines", a.handleFigurines)
 	mux.HandleFunc("GET /figurines/{name}", a.handlePhoto)

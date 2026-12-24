@@ -5,6 +5,8 @@ import (
 	"errors"
 	"math/rand/v2"
 	"slices"
+	"strconv"
+	"time"
 )
 
 // Ticket : le numéro tiré, puis la figurine détenue une fois la révélation faite.
@@ -19,13 +21,90 @@ var (
 	ErrFull     = errors.New("tous les numéros sont déjà tirés")
 	ErrRevealed = errors.New("la révélation a déjà eu lieu")
 	ErrGone     = errors.New("cette figurine n'est plus disponible")
+	ErrClosed   = errors.New("les échanges sont clos")
+	ErrHidden   = errors.New("les figurines ne sont pas encore révélées")
 	ErrTooFew   = errors.New("il manque des photos pour certains numéros")
 )
 
-func revealed(q interface{ QueryRow(string, ...any) *sql.Row }) (bool, error) {
+type querier interface{ QueryRow(string, ...any) *sql.Row }
+
+func flag(q querier, name string) (bool, error) {
 	var n int
-	err := q.QueryRow(`SELECT COUNT(*) FROM flags WHERE name='revealed'`).Scan(&n)
+	err := q.QueryRow(`SELECT COUNT(*) FROM flags WHERE name=?`, name).Scan(&n)
 	return n > 0, err
+}
+
+func revealed(q querier) (bool, error) { return flag(q, "revealed") }
+
+// Closed indique que l'organisateur a clos les échanges.
+func (s *Store) Closed() (bool, error) { return flag(s.db, "closed") }
+
+// SetClosed clôt ou rouvre les échanges ; les demandes en attente sont conservées.
+func (s *Store) SetClosed(closed bool) error {
+	if !closed {
+		_, err := s.db.Exec(`DELETE FROM flags WHERE name='closed'`)
+		return err
+	}
+	shown, err := s.Revealed()
+	if err != nil {
+		return err
+	}
+	if !shown {
+		return ErrHidden
+	}
+	_, err = s.db.Exec(`INSERT OR IGNORE INTO flags(name) VALUES('closed')`)
+	return err
+}
+
+func ensureOpen(q querier) error {
+	closed, err := flag(q, "closed")
+	if err == nil && closed {
+		return ErrClosed
+	}
+	return err
+}
+
+// Round identifie la révélation en cours : une nouvelle révélation remballe les paquets.
+func (s *Store) Round() (string, error) {
+	var v string
+	err := s.db.QueryRow(`SELECT value FROM meta WHERE key='round'`).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
+}
+
+// Notice prévient quelqu'un de la réponse à sa demande : "accepted" ou "declined".
+type Notice struct {
+	ID       int64  `json:"id"`
+	Kind     string `json:"kind"`
+	Other    string `json:"other"`    // qui a répondu
+	Figurine string `json:"figurine"` // la figurine demandée
+}
+
+const addNotice = `INSERT INTO notices(person_id,kind,other,figurine) SELECT ?,?,name,? FROM persons WHERE id=?`
+
+func (s *Store) Notices(me int64) ([]Notice, error) {
+	rows, err := s.db.Query(`SELECT id,kind,other,figurine FROM notices WHERE person_id=? ORDER BY id DESC`, me)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Notice{}
+	for rows.Next() {
+		var n Notice
+		if err := rows.Scan(&n.ID, &n.Kind, &n.Other, &n.Figurine); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// Seen efface les messages lus, jusqu'au dernier affiché.
+func (s *Store) Seen(me, upTo int64) error {
+	_, err := s.db.Exec(`DELETE FROM notices WHERE person_id=? AND id<=?`, me, upTo)
+	return err
 }
 
 func (s *Store) Revealed() (bool, error) { return revealed(s.db) }
@@ -177,12 +256,15 @@ func (s *Store) Reveal(figurines []string, numbers []int) error {
 	if _, err := tx.Exec(`INSERT INTO flags(name) VALUES('revealed')`); err != nil {
 		return err
 	}
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO meta(key,value) VALUES('round',?)`, strconv.FormatInt(time.Now().UnixNano(), 36)); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
 // Hide annule la révélation (et les échanges) ; les numéros sont conservés.
 func (s *Store) Hide() error {
-	_, err := s.db.Exec(`UPDATE tickets SET figurine=''; DELETE FROM wishes; DELETE FROM flags WHERE name='revealed'`)
+	_, err := s.db.Exec(`UPDATE tickets SET figurine=''; DELETE FROM wishes; DELETE FROM notices; DELETE FROM flags WHERE name IN ('revealed','closed')`)
 	return err
 }
 
@@ -190,6 +272,9 @@ func (s *Store) Hide() error {
 
 // Wish note ou retire une envie pour la figurine détenue par quelqu'un d'autre.
 func (s *Store) Wish(me int64, figurine string, wanted bool) error {
+	if err := ensureOpen(s.db); err != nil {
+		return err
+	}
 	if !wanted {
 		_, err := s.db.Exec(`DELETE FROM wishes WHERE person_id=? AND figurine=?`, me, figurine)
 		return err
@@ -239,6 +324,9 @@ func (s *Store) Accept(me, other int64, mine, theirs string) error {
 		return err
 	}
 	defer tx.Rollback()
+	if err := ensureOpen(tx); err != nil {
+		return err
+	}
 	var n int
 	err = tx.QueryRow(`SELECT COUNT(*) FROM tickets a, tickets b, wishes w
 		WHERE a.person_id=? AND b.person_id=? AND a.person_id<>b.person_id AND a.figurine=? AND b.figurine=?
@@ -255,18 +343,45 @@ func (s *Store) Accept(me, other int64, mine, theirs string) error {
 		if _, err := tx.Exec(`UPDATE tickets SET figurine=? WHERE person_id=?`, f, id); err != nil {
 			return err
 		}
-		// une envie exaucée disparaît
-		if _, err := tx.Exec(`DELETE FROM wishes WHERE person_id=? AND figurine=?`, id, f); err != nil {
+		// les autres demandes des deux personnes tombent : sinon une seconde réponse
+		// leur reprendrait la figurine qu'elles viennent d'obtenir
+		if _, err := tx.Exec(`DELETE FROM wishes WHERE person_id=?`, id); err != nil {
 			return err
 		}
+	}
+	if _, err := tx.Exec(addNotice, other, "accepted", mine, me); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
 
 // Decline écarte la demande de quelqu'un pour ma figurine.
 func (s *Store) Decline(me, other int64) error {
-	_, err := s.db.Exec(`DELETE FROM wishes WHERE person_id=? AND figurine=(SELECT figurine FROM tickets WHERE person_id=?)`, other, me)
-	return err
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := ensureOpen(tx); err != nil {
+		return err
+	}
+	var figurine string
+	if err := tx.QueryRow(`SELECT figurine FROM tickets WHERE person_id=?`, me).Scan(&figurine); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrGone
+		}
+		return err
+	}
+	res, err := tx.Exec(`DELETE FROM wishes WHERE person_id=? AND figurine=?`, other, figurine)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if _, err := tx.Exec(addNotice, other, "declined", figurine, me); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // DeletePerson retire une inscription erronée et libère son numéro.

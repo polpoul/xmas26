@@ -25,7 +25,7 @@ function render(d) {
       <h3>${esc(figName(f))}</h3>${numberTag(d.numbers[i])}${t ? held(t) : ""}</article>`;
   }).join("");
   $board.innerHTML = `<div class="panel narrow">${ico("info")}<p>${d.figurines.length} figurine(s), ${d.tickets.length} numéro(s) tiré(s).
-    ${d.revealed ? "La distribution est à jour, échanges compris." : "Les noms s'inscrivent au fil du tirage."}</p></div>
+    ${d.revealed ? (d.closed ? "Les échanges sont clos : distribution définitive." : "Échanges compris, mais encore ouverts : cette liste peut changer.") : "Les noms s'inscrivent au fil du tirage."}</p></div>
     <div class="actions narrow"><a class="btn" href="orga.html">Retour à l'organisation</a></div>
     <h2 class="section">Les figurines</h2><div class="figs">${cards}</div>`;
 }
